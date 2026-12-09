@@ -55,8 +55,10 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className={clsx('checkbox', checked && 'is-checked')}>
-      <button type="button" role="checkbox" aria-checked={checked} className="checkbox__box" onClick={() => onChange(!checked)}>
+    // A linha inteira é UM botão: clicar no quadrado, no texto ou em qualquer parte alterna uma vez só.
+    // (Antes era um <label> com dois cliques: o do texto e o que o label repassa ao botão, que se anulavam.)
+    <button type="button" role="checkbox" aria-checked={checked} className={clsx('checkbox', checked && 'is-checked')} onClick={() => onChange(!checked)}>
+      <span className="checkbox__box" aria-hidden>
         <motion.span
           initial={false}
           animate={{ scale: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
@@ -64,11 +66,9 @@ export function Checkbox({
         >
           <Check size={13} strokeWidth={3} />
         </motion.span>
-      </button>
-      <span className="checkbox__label" onClick={() => onChange(!checked)}>
-        {children}
       </span>
-    </label>
+      <span className="checkbox__label">{children}</span>
+    </button>
   )
 }
 

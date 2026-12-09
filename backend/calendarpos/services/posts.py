@@ -32,10 +32,12 @@ from ..storage.repositories import (
     POST_SENDING,
     POST_SENT,
     T_FAILED,
+    T_MISSED,
     T_PENDING,
     ChatsRepo,
     MediaRepo,
     PostsRepo,
+    TargetSpec,
 )
 from ..telegram.formatting import parse_html, utf16_length
 from ..timeutil import to_iso, utcnow
@@ -73,13 +75,28 @@ class PostService:
         html = v.req_str(p, "html", min_len=0, max_len=MAX_HTML_LENGTH, strip=False)
         note = v.opt_str(p, "note", max_len=200)
 
-        target_ids = v.int_list(p, "targets", min_len=1, max_len=MAX_TARGETS_PER_POST)
-        targets: list[tuple[int, str]] = []
+        target_ids = list(dict.fromkeys(v.int_list(p, "targets", min_len=1, max_len=MAX_TARGETS_PER_POST)))
+        titles: dict[int, str] = {}
+        forums: set[int] = set()
         for cid in target_ids:
             row = self.chats.get_row(cid)
             if row is None or not row["available"]:
                 raise invalid("Um dos destinos não está mais disponível. Atualize a lista de canais.", "targets")
-            targets.append((cid, row["title"]))
+            titles[cid] = row["title"]
+            if row["forum"]:
+                forums.add(cid)
+
+        # Grupos com tópicos: o tópico de cada um é obrigatório
+        topics: dict[int, tuple[int, str]] = {}
+        for item in v.req_list(p, "topics", min_len=0, max_len=MAX_TARGETS_PER_POST) if p.get("topics") else []:
+            item = v.as_obj(item)
+            cid = v.req_int(item, "chatId")
+            if cid in forums:
+                topic_id = v.req_int(item, "topicId", min_v=1)
+                topics[cid] = (topic_id, v.req_str(item, "topicTitle", min_len=1, max_len=128))
+        for cid in forums:
+            if cid not in topics:
+                raise invalid(f"Escolha o tópico do grupo {titles[cid]}.", "topics")
 
         media_ids = v.media_id_list(p, "mediaIds", max_len=MAX_MEDIA_PER_POST)
         for mid in media_ids:
@@ -99,16 +116,27 @@ class PostService:
             if length > TEXT_LIMIT:
                 raise invalid(f"O texto pode ter no máximo {TEXT_LIMIT} caracteres (atual: {length}).", "html")
 
-        now = utcnow()
+        # Horário padrão (vale para todos) e, opcionalmente, horários próprios por destino
         send_at = v.req_datetime(p, "sendAt")
-        if send_at < now - timedelta(minutes=2):
-            raise invalid("A data de publicação já passou.", "sendAt")
-        if send_at > now + timedelta(days=366):
-            raise invalid("Agende com no máximo 1 ano de antecedência.", "sendAt")
-
         delete_at = v.opt_datetime(p, "deleteAt")
-        if delete_at is not None and delete_at < send_at + timedelta(seconds=MIN_DELETE_GAP_SECONDS):
-            raise invalid("A exclusão deve ocorrer pelo menos 1 minuto após a publicação.", "deleteAt")
+        overrides: dict[int, dict[str, Any]] = {}
+        for item in v.req_list(p, "schedules", min_len=0, max_len=MAX_TARGETS_PER_POST) if p.get("schedules") else []:
+            item = v.as_obj(item)
+            cid = v.req_int(item, "chatId")
+            if cid not in titles:
+                raise invalid("Há um horário para um destino que não foi selecionado.", "schedules")
+            overrides[cid] = item
+
+        targets: list[TargetSpec] = []
+        for cid in target_ids:
+            title = titles[cid]
+            item = overrides.get(cid, {})
+            t_send = v.req_datetime(item, "sendAt") if item.get("sendAt") else send_at
+            # "deleteAt" presente (mesmo nulo) substitui o padrão; ausente herda o padrão
+            t_delete = v.opt_datetime(item, "deleteAt") if "deleteAt" in item else delete_at
+            self._check_times(t_send, t_delete, title if overrides else None)
+            topic_id, topic_title = topics.get(cid, (None, None))
+            targets.append((cid, title, to_iso(t_send) or "", to_iso(t_delete), topic_id, topic_title))
 
         raw_opts = v.as_obj(p.get("options"))
         options = {
@@ -122,10 +150,19 @@ class PostService:
             "note": note,
             "targets": targets,
             "media_ids": media_ids,
-            "send_at": to_iso(send_at),
-            "delete_at": to_iso(delete_at),
             "options": options,
         }
+
+    @staticmethod
+    def _check_times(send_at: Any, delete_at: Any, title: str | None) -> None:
+        where = f" ({title})" if title else ""
+        now = utcnow()
+        if send_at < now - timedelta(minutes=2):
+            raise invalid(f"A data de publicação já passou{where}.", "sendAt")
+        if send_at > now + timedelta(days=366):
+            raise invalid(f"Agende com no máximo 1 ano de antecedência{where}.", "sendAt")
+        if delete_at is not None and delete_at < send_at + timedelta(seconds=MIN_DELETE_GAP_SECONDS):
+            raise invalid(f"A exclusão deve ocorrer pelo menos 1 minuto após a publicação{where}.", "deleteAt")
 
     def _get_row(self, post_id: int) -> Any:
         row = self.posts.get_row(post_id)
@@ -170,8 +207,7 @@ class PostService:
     def create(self, p: dict[str, Any]) -> dict[str, Any]:
         data = self._validate(p)
         post_id = self.posts.create(
-            data["source"], data["html"], data["options"], data["note"], data["send_at"], data["delete_at"],
-            data["targets"], data["media_ids"],
+            data["source"], data["html"], data["options"], data["note"], data["targets"], data["media_ids"]
         )
         self.activity.log(
             "info", "scheduled", f"Post #{post_id} agendado para {len(data['targets'])} destino(s).", post_id
@@ -183,11 +219,16 @@ class PostService:
         row = self._get_row(post_id)
         if row["status"] not in EDITABLE_STATUSES:
             raise RpcError("not_editable", "Este post não pode mais ser editado.")
+        if self.posts.has_published(post_id):
+            raise RpcError(
+                "not_editable",
+                "Este post já foi publicado em parte dos destinos e não pode mais ser editado. "
+                "Cancele os envios restantes ou ajuste a exclusão pelo menu do post.",
+            )
         previous = {m["id"] for m in self.media_repo.for_post(post_id)}
         data = self._validate(p, post_id)
         self.posts.update_content(
-            post_id, data["source"], data["html"], data["options"], data["note"], data["send_at"],
-            data["delete_at"], data["targets"], data["media_ids"],
+            post_id, data["source"], data["html"], data["options"], data["note"], data["targets"], data["media_ids"]
         )
         for mid in previous - set(data["media_ids"]):
             self.media.discard_unattached(mid)
@@ -199,9 +240,15 @@ class PostService:
         row = self._get_row(post_id)
         if row["status"] != POST_SCHEDULED:
             raise RpcError("invalid_state", "Apenas posts agendados podem ser cancelados.")
-        self.posts.set_status(post_id, POST_CANCELLED)
         self.posts.set_targets_status(post_id, "cancelled", only=(T_PENDING,))
-        self.activity.log("warning", "cancelled", f"Post #{post_id} cancelado.", post_id)
+        if self.posts.has_published(post_id):
+            # Parte já foi publicada: cancela só os envios restantes e mantém o que saiu
+            self.posts.set_status(post_id, POST_PARTIAL)
+            self.activity.log("warning", "cancelled", f"Envios restantes do post #{post_id} cancelados.", post_id)
+        else:
+            self.posts.set_status(post_id, POST_CANCELLED)
+            self.activity.log("warning", "cancelled", f"Post #{post_id} cancelado.", post_id)
+        self.posts.sync_schedule(post_id)
         return self._changed(post_id)
 
     def cancel_deletion(self, post_id: int) -> dict[str, Any]:
@@ -219,6 +266,10 @@ class PostService:
         delete_at = v.req_datetime(p, "deleteAt")
         if delete_at < utcnow():
             raise invalid("A data de exclusão já passou.", "deleteAt")
+        pending = [t for t in self.posts.target_rows(post_id) if t["status"] == T_PENDING]
+        last_send = max((t["send_at"] for t in pending if t["send_at"]), default=None)
+        if last_send and to_iso(delete_at) <= last_send:  # type: ignore[operator]
+            raise invalid("A exclusão precisa ser depois do último envio agendado.", "deleteAt")
         self.posts.set_delete_at(post_id, to_iso(delete_at))
         self.activity.log("info", "edited", f"Exclusão do post #{post_id} agendada.", post_id)
         self.wake()
@@ -230,11 +281,13 @@ class PostService:
             raise RpcError("invalid_state", "Este post não pode ser enviado agora.")
         now = to_iso(utcnow())
         assert now is not None
-        if row["delete_at"] and row["delete_at"] <= now:
-            self.posts.set_delete_at(post_id, None)
-        self.posts.set_send_at(post_id, now)
-        self.posts.set_status(post_id, POST_SCHEDULED)
         self.posts.set_targets_status(post_id, T_PENDING, only=("cancelled", "missed"))
+        # Exclusões que já teriam passado deixam de valer (apagaria logo após publicar)
+        for t in self.posts.target_rows(post_id):
+            if t["status"] == T_PENDING and t["delete_at"] and t["delete_at"] <= now:
+                self.posts.set_target_delete_at(t["id"], None)
+        self.posts.set_pending_send_at(post_id, now)
+        self.posts.set_status(post_id, POST_SCHEDULED)
         self.activity.log("info", "send_now", f"Envio imediato do post #{post_id} solicitado.", post_id)
         self.wake()
         return self._changed(post_id)
@@ -243,8 +296,8 @@ class PostService:
         row = self._get_row(post_id)
         if row["status"] not in (POST_FAILED, POST_PARTIAL):
             raise RpcError("invalid_state", "Só é possível tentar de novo posts com falha.")
-        self.posts.set_targets_status(post_id, T_PENDING, only=(T_FAILED,))
-        self.posts.set_send_at(post_id, to_iso(utcnow()) or "")
+        self.posts.set_targets_status(post_id, T_PENDING, only=(T_FAILED, T_MISSED))
+        self.posts.set_pending_send_at(post_id, to_iso(utcnow()) or "")
         self.posts.set_status(post_id, POST_SCHEDULED)
         self.activity.log("info", "retry", f"Nova tentativa do post #{post_id}.", post_id)
         self.wake()

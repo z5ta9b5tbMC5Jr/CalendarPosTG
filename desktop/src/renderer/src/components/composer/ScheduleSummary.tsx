@@ -6,7 +6,7 @@
 import { BellOff, CalendarClock, ImageIcon, LinkIcon, Pin, Timer } from 'lucide-react'
 import type { Chat, PostOptions } from '@shared/types'
 import { ChatAvatar } from '@/components/ui/Avatar'
-import { friendlyDateTime } from '@/lib/format'
+import { fmt, friendlyDateTime } from '@/lib/format'
 import { snippet } from '@/lib/markup'
 
 export function ScheduleSummary({
@@ -16,7 +16,9 @@ export function ScheduleSummary({
   sendAt,
   sendNow,
   deleteAt,
-  options
+  options,
+  plan,
+  topics
 }: {
   source: string
   chats: Chat[]
@@ -25,18 +27,42 @@ export function ScheduleSummary({
   sendNow: boolean
   deleteAt: Date | null
   options: PostOptions
+  /** Horário por destino: um envio (e exclusão) para cada canal/grupo */
+  plan?: { chat: Chat; sendAt: Date; deleteAt: Date | null }[]
+  /** Tópico de cada grupo com tópicos */
+  topics?: Record<number, string>
 }) {
+  const label = (c: Chat): string => (topics?.[c.id] ? `${c.title} › ${topics[c.id]}` : c.title)
+  const ordered = plan ? [...plan].sort((a, b) => a.sendAt.getTime() - b.sendAt.getTime()) : null
   return (
     <div className="summary">
       <div className="summary__quote">{snippet(source, 260) || <span className="subtle">Somente imagem</span>}</div>
-      <div className="summary__targets">
-        {chats.map((c) => (
-          <span key={c.id} className="target-chip target-chip--static">
-            <ChatAvatar id={c.id} title={c.title} kind={c.kind} size={20} />
-            <span className="truncate">{c.title}</span>
-          </span>
-        ))}
-      </div>
+      {!plan && (
+        <div className="summary__targets">
+          {chats.map((c) => (
+            <span key={c.id} className="target-chip target-chip--static">
+              <ChatAvatar id={c.id} title={c.title} kind={c.kind} size={20} />
+              <span className="truncate">{label(c)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {ordered ? (
+        <ol className="summary__plan">
+          {ordered.map((p) => (
+            <li key={p.chat.id}>
+              <span className="summary__plan-time">{fmt(p.sendAt, "dd/MM HH:mm")}</span>
+              <ChatAvatar id={p.chat.id} title={p.chat.title} kind={p.chat.kind} size={20} />
+              <span className="truncate grow">{label(p.chat)}</span>
+              {p.deleteAt && (
+                <span className="summary__plan-del" title="Exclusão automática">
+                  <Timer size={12} /> {fmt(p.deleteAt, "dd/MM HH:mm")}
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : (
       <div className="summary__timeline">
         <div className="summary__event">
           <span className="summary__event-icon is-send">
@@ -59,6 +85,7 @@ export function ScheduleSummary({
           </div>
         )}
       </div>
+      )}
       <div className="summary__flags">
         {mediaCount > 0 && (
           <span>

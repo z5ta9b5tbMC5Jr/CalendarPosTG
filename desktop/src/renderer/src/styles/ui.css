@@ -179,8 +179,10 @@
 .switch-row__label { font-weight: 550; }
 .switch-row__desc { font-size: 12.5px; color: var(--text-3); }
 
-.checkbox { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; transition: all var(--dur); }
+.checkbox { width: 100%; text-align: left; font: inherit; color: inherit; user-select: none; display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; transition: all var(--dur); }
 .checkbox:hover { border-color: var(--border-strong); }
+.checkbox:focus-visible { outline: 2px solid rgba(var(--accent-rgb), 0.6); outline-offset: 2px; }
+.checkbox:active .checkbox__box { transform: scale(0.9); }
 .checkbox.is-checked { border-color: rgba(var(--accent-rgb), 0.45); background: var(--accent-softer); }
 .checkbox__box { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--text-3); display: grid; place-items: center; color: #fff; transition: all var(--dur); }
 .checkbox.is-checked .checkbox__box { background: var(--accent); border-color: var(--accent); }
@@ -335,3 +337,6 @@
 .hint-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
 .banner { display: flex; align-items: center; gap: 8px; padding: 9px 20px; font-size: 13px; font-weight: 500; overflow: hidden; }
 .banner--warning { background: var(--warning-soft); color: var(--warning); border-bottom: 1px solid rgba(245, 158, 11, 0.2); }
+
+/* Popover já posicionado: mudanças de lugar deslizam suavemente */
+.popover.is-placed { transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1), left 0.22s cubic-bezier(0.22, 1, 0.36, 1); }

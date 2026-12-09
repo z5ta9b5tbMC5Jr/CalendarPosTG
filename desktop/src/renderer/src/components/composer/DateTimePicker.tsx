@@ -68,13 +68,16 @@ export function DateTimePicker({
   onChange,
   min,
   placeholder = 'Escolher data e hora',
-  invalid
+  invalid,
+  compact
 }: {
   value: Date | null
   onChange: (d: Date) => void
   min?: Date
   placeholder?: string
   invalid?: boolean
+  /** Versão curta ("qua, 09/12"), para listas */
+  compact?: boolean
 }) {
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -103,12 +106,12 @@ export function DateTimePicker({
       <button
         ref={anchor}
         type="button"
-        className={clsx('dt-trigger', open && 'is-open', invalid && 'is-invalid', !value && 'is-empty')}
+        className={clsx('dt-trigger', compact && 'dt-trigger--compact', open && 'is-open', invalid && 'is-invalid', !value && 'is-empty')}
         onClick={() => (open ? setOpen(false) : openPicker())}
       >
         <CalendarDays size={16} />
         <span className="grow">
-          {value ? format(value, "EEE, d 'de' MMM yyyy", { locale: ptBR }) : placeholder}
+          {value ? format(value, compact ? 'EEE, dd/MM' : "EEE, d 'de' MMM yyyy", { locale: ptBR }) : placeholder}
         </span>
         {value && (
           <span className="dt-trigger__time">

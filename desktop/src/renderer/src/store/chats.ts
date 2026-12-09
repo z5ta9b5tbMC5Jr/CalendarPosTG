@@ -4,7 +4,7 @@
  */
 
 import { create } from 'zustand'
-import type { Chat } from '@shared/types'
+import type { Chat, ForumTopic } from '@shared/types'
 import { rpc } from '@/lib/rpc'
 
 interface ChatsState {
@@ -12,6 +12,10 @@ interface ChatsState {
   loaded: boolean
   refreshing: boolean
   avatars: Record<number, string | null | undefined>
+  /** Tópicos já carregados de cada grupo-fórum */
+  topics: Record<number, ForumTopic[] | undefined>
+  loadTopics: (id: number, force?: boolean) => Promise<ForumTopic[]>
+  setDefaultTopic: (id: number, topic: { id: number; title: string } | null) => Promise<void>
   load: (refresh?: boolean) => Promise<void>
   setFavorite: (id: number, favorite: boolean) => Promise<void>
   loadAvatar: (id: number) => void
@@ -25,6 +29,22 @@ export const useChats = create<ChatsState>((set, get) => ({
   loaded: false,
   refreshing: false,
   avatars: {},
+  topics: {},
+
+  loadTopics: async (id, force = false) => {
+    const cached = get().topics[id]
+    if (cached && !force) return cached
+    const list = await rpc('chats.topics', { id })
+    set((s) => ({ topics: { ...s.topics, [id]: list } }))
+    return list
+  },
+
+  setDefaultTopic: async (id, topic) => {
+    set((s) => ({
+      list: s.list.map((c) => (c.id === id ? { ...c, defaultTopicId: topic?.id ?? null, defaultTopicTitle: topic?.title ?? null } : c))
+    }))
+    set({ list: await rpc('chats.setDefaultTopic', { id, topicId: topic?.id ?? null, topicTitle: topic?.title ?? null }) })
+  },
 
   load: async (refresh = false) => {
     if (refresh) set({ refreshing: true })
@@ -49,5 +69,5 @@ export const useChats = create<ChatsState>((set, get) => ({
       .finally(() => inflight.delete(id))
   },
 
-  reset: () => set({ list: [], loaded: false, avatars: {} })
+  reset: () => set({ list: [], loaded: false, avatars: {}, topics: {} })
 }))

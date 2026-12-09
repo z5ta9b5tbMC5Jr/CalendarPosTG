@@ -37,6 +37,13 @@ T_DELETE_FAILED = "delete_failed"
 T_CANCELLED = "cancelled"
 T_MISSED = "missed"
 
+# Destinos cujas mensagens ainda existem no Telegram (podem ser apagadas)
+T_LIVE = (T_SENT, T_DELETE_FAILED)
+
+# (chat_id, título, envio ISO, exclusão ISO | None)
+# (chat_id, título, envio, exclusão, id do tópico, título do tópico)
+TargetSpec = tuple[int, str, str, str | None, int | None, str | None]
+
 
 class SettingsRepo:
     def __init__(self, db: Database) -> None:
@@ -101,6 +108,9 @@ class ChatsRepo:
             "members": row["members"],
             "favorite": bool(row["favorite"]),
             "available": bool(row["available"]),
+            "forum": bool(row["forum"]),
+            "defaultTopicId": row["default_topic_id"],
+            "defaultTopicTitle": row["default_topic_title"],
         }
 
     def list(self, include_unavailable: bool = False) -> list[dict[str, Any]]:
@@ -120,15 +130,22 @@ class ChatsRepo:
             for c in chats:
                 self.db.execute(
                     """
-                    INSERT INTO chats(id, raw_id, access_hash, kind, title, username, members, available, updated_at)
-                    VALUES(:id, :raw_id, :access_hash, :kind, :title, :username, :members, 1, :now)
+                    INSERT INTO chats(id, raw_id, access_hash, kind, title, username, members, forum, available,
+                                      updated_at)
+                    VALUES(:id, :raw_id, :access_hash, :kind, :title, :username, :members, :forum, 1, :now)
                     ON CONFLICT(id) DO UPDATE SET
                         raw_id = excluded.raw_id, access_hash = excluded.access_hash, kind = excluded.kind,
                         title = excluded.title, username = excluded.username, members = excluded.members,
-                        available = 1, updated_at = excluded.updated_at
+                        forum = excluded.forum, available = 1, updated_at = excluded.updated_at
                     """,
-                    {**c, "now": now},
+                    {**c, "forum": int(bool(c.get("forum"))), "now": now},
                 )
+
+    def set_default_topic(self, chat_id: int, topic_id: int | None, topic_title: str | None) -> None:
+        self.db.execute(
+            "UPDATE chats SET default_topic_id = ?, default_topic_title = ? WHERE id = ?",
+            (topic_id, topic_title if topic_id is not None else None, chat_id),
+        )
 
     def set_favorite(self, chat_id: int, favorite: bool) -> None:
         self.db.execute("UPDATE chats SET favorite = ? WHERE id = ?", (int(favorite), chat_id))
@@ -257,6 +274,91 @@ class DraftsRepo:
         return loose
 
 
+class FoldersRepo:
+    """Pastas locais de chats: só organização dentro do app."""
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def _chat_ids(self, folder_id: int) -> list[int]:
+        rows = self.db.all(
+            "SELECT chat_id FROM folder_chats WHERE folder_id = ? ORDER BY position, chat_id", (folder_id,)
+        )
+        return [r["chat_id"] for r in rows]
+
+    def to_dict(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "color": row["color"],
+            "emoji": row["emoji"],
+            "position": row["position"],
+            "chatIds": self._chat_ids(row["id"]),
+            "createdAt": row["created_at"],
+            "updatedAt": row["updated_at"],
+        }
+
+    def get(self, folder_id: int) -> dict[str, Any] | None:
+        row = self.db.one("SELECT * FROM folders WHERE id = ?", (folder_id,))
+        return self.to_dict(row) if row else None
+
+    def list(self) -> list[dict[str, Any]]:
+        return [self.to_dict(r) for r in self.db.all("SELECT * FROM folders ORDER BY position, id")]
+
+    def count(self) -> int:
+        return int(self.db.one("SELECT COUNT(*) AS n FROM folders")["n"])  # type: ignore[index]
+
+    def name_taken(self, name: str, exclude_id: int | None) -> bool:
+        row = self.db.one(
+            "SELECT 1 FROM folders WHERE name = ? COLLATE NOCASE AND id IS NOT ?", (name, exclude_id)
+        )
+        return row is not None
+
+    def save(self, folder_id: int | None, name: str, color: str, emoji: str | None, chat_ids: list[int]) -> int:
+        now = now_iso()
+        with self.db.transaction():
+            if folder_id is None:
+                pos = self.db.one("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM folders")["p"]  # type: ignore[index]
+                cur = self.db.execute(
+                    "INSERT INTO folders(name, color, emoji, position, created_at, updated_at) VALUES(?,?,?,?,?,?)",
+                    (name, color, emoji, pos, now, now),
+                )
+                folder_id = int(cur.lastrowid or 0)
+            else:
+                self.db.execute(
+                    "UPDATE folders SET name=?, color=?, emoji=?, updated_at=? WHERE id=?",
+                    (name, color, emoji, now, folder_id),
+                )
+            self.db.execute("DELETE FROM folder_chats WHERE folder_id = ?", (folder_id,))
+            for pos, chat_id in enumerate(chat_ids):
+                self.db.execute(
+                    "INSERT INTO folder_chats(folder_id, chat_id, position) VALUES(?,?,?)", (folder_id, chat_id, pos)
+                )
+        return folder_id
+
+    def set_member(self, folder_id: int, chat_id: int, member: bool) -> None:
+        with self.db.transaction():
+            if member:
+                pos = self.db.one(
+                    "SELECT COALESCE(MAX(position), -1) + 1 AS p FROM folder_chats WHERE folder_id = ?", (folder_id,)
+                )["p"]  # type: ignore[index]
+                self.db.execute(
+                    "INSERT OR IGNORE INTO folder_chats(folder_id, chat_id, position) VALUES(?,?,?)",
+                    (folder_id, chat_id, pos),
+                )
+            else:
+                self.db.execute("DELETE FROM folder_chats WHERE folder_id = ? AND chat_id = ?", (folder_id, chat_id))
+            self.db.execute("UPDATE folders SET updated_at=? WHERE id=?", (now_iso(), folder_id))
+
+    def reorder(self, ids: list[int]) -> None:
+        with self.db.transaction():
+            for pos, folder_id in enumerate(ids):
+                self.db.execute("UPDATE folders SET position=? WHERE id=?", (pos, folder_id))
+
+    def delete(self, folder_id: int) -> None:
+        self.db.execute("DELETE FROM folders WHERE id = ?", (folder_id,))
+
+
 class ActivityRepo:
     def __init__(self, db: Database) -> None:
         self.db = db
@@ -312,6 +414,10 @@ class PostsRepo:
                 "error": r["error"],
                 "sentAt": r["sent_at"],
                 "deletedAt": r["deleted_at"],
+                "sendAt": r["send_at"],
+                "deleteAt": r["delete_at"],
+                "topicId": r["topic_id"],
+                "topicTitle": r["topic_title"],
             }
             for r in rows
         ]
@@ -372,15 +478,26 @@ class PostsRepo:
         return [self.to_dict(r) for r in self.db.all(sql, params)]
 
     def due_for_send(self, now: str) -> list[sqlite3.Row]:
+        """Posts agendados com ao menos um destino pendente cujo horário chegou."""
         return self.db.all(
-            "SELECT * FROM posts WHERE status = ? AND send_at <= ? ORDER BY send_at", (POST_SCHEDULED, now)
+            "SELECT p.* FROM posts p WHERE p.status = ? AND EXISTS ("
+            " SELECT 1 FROM post_targets t WHERE t.post_id = p.id AND t.status = ? AND t.send_at <= ?)"
+            " ORDER BY p.send_at",
+            (POST_SCHEDULED, T_PENDING, now),
         )
 
     def due_for_delete(self, now: str) -> list[sqlite3.Row]:
+        """Posts com mensagens publicadas cuja exclusão (por destino) venceu.
+
+        Inclui posts ainda "agendados": com horário por destino, uns já podem ter sido
+        publicados (e precisar ser apagados) enquanto outros aguardam o envio.
+        """
         return self.db.all(
-            "SELECT * FROM posts WHERE status IN (?, ?) AND delete_at IS NOT NULL AND delete_at <= ? "
-            "ORDER BY delete_at",
-            (POST_SENT, POST_PARTIAL, now),
+            "SELECT p.* FROM posts p WHERE p.status IN (?, ?, ?) AND EXISTS ("
+            " SELECT 1 FROM post_targets t WHERE t.post_id = p.id AND t.status IN (?, ?)"
+            " AND t.delete_at IS NOT NULL AND t.delete_at <= ?)"
+            " ORDER BY p.delete_at",
+            (POST_SENT, POST_PARTIAL, POST_SCHEDULED, *T_LIVE, now),
         )
 
     def stats(self, now: str) -> dict[str, Any]:
@@ -390,8 +507,8 @@ class PostsRepo:
             (POST_SCHEDULED, now),
         )
         pending_deletes = self.db.one(
-            "SELECT COUNT(*) n FROM posts WHERE status IN (?, ?) AND delete_at IS NOT NULL",
-            (POST_SENT, POST_PARTIAL),
+            "SELECT COUNT(*) n FROM posts WHERE status IN (?, ?, ?) AND delete_at IS NOT NULL",
+            (POST_SENT, POST_PARTIAL, POST_SCHEDULED),
         )
         return {
             "counts": counts,
@@ -409,12 +526,11 @@ class PostsRepo:
         html: str,
         options: dict[str, Any],
         note: str | None,
-        send_at: str,
-        delete_at: str | None,
-        targets: list[tuple[int, str]],
+        targets: list[TargetSpec],
         media_ids: list[str],
     ) -> int:
         now = now_iso()
+        send_at, delete_at = _summary(targets)
         with self.db.transaction():
             cur = self.db.execute(
                 "INSERT INTO posts(source, html, options, note, send_at, delete_at, status, created_at, updated_at) "
@@ -433,11 +549,10 @@ class PostsRepo:
         html: str,
         options: dict[str, Any],
         note: str | None,
-        send_at: str,
-        delete_at: str | None,
-        targets: list[tuple[int, str]],
+        targets: list[TargetSpec],
         media_ids: list[str],
     ) -> None:
+        send_at, delete_at = _summary(targets)
         with self.db.transaction():
             self.db.execute(
                 "UPDATE posts SET source=?, html=?, options=?, note=?, send_at=?, delete_at=?, status=?, updated_at=? "
@@ -447,22 +562,67 @@ class PostsRepo:
             self._replace_targets(post_id, targets)
             self.media.attach(post_id, media_ids)
 
-    def _replace_targets(self, post_id: int, targets: list[tuple[int, str]]) -> None:
+    def _replace_targets(self, post_id: int, targets: list[TargetSpec]) -> None:
         self.db.execute("DELETE FROM post_targets WHERE post_id = ?", (post_id,))
-        for chat_id, title in targets:
+        for chat_id, title, send_at, delete_at, topic_id, topic_title in targets:
             self.db.execute(
-                "INSERT INTO post_targets(post_id, chat_id, chat_title, status) VALUES(?,?,?,?)",
-                (post_id, chat_id, title, T_PENDING),
+                "INSERT INTO post_targets(post_id, chat_id, chat_title, status, send_at, delete_at, topic_id,"
+                " topic_title) VALUES(?,?,?,?,?,?,?,?)",
+                (post_id, chat_id, title, T_PENDING, send_at, delete_at, topic_id, topic_title),
             )
 
     def set_status(self, post_id: int, status: str) -> None:
         self.db.execute("UPDATE posts SET status=?, updated_at=? WHERE id=?", (status, now_iso(), post_id))
 
-    def set_send_at(self, post_id: int, send_at: str) -> None:
-        self.db.execute("UPDATE posts SET send_at=?, updated_at=? WHERE id=?", (send_at, now_iso(), post_id))
+    def sync_schedule(self, post_id: int) -> None:
+        """Recalcula o horário-resumo do post a partir dos destinos.
+
+        send_at   = próximo envio pendente (ou o primeiro envio, se nada estiver pendente)
+        delete_at = próxima exclusão de mensagens ainda vivas ou por enviar (ou nenhuma)
+        """
+        row = self.db.one(
+            "SELECT"
+            " (SELECT MIN(send_at) FROM post_targets WHERE post_id = :id AND status = :pending) AS next_send,"
+            " (SELECT MIN(send_at) FROM post_targets WHERE post_id = :id) AS first_send,"
+            " (SELECT MIN(delete_at) FROM post_targets WHERE post_id = :id AND delete_at IS NOT NULL"
+            "   AND status IN (:pending, :sent, :delete_failed)) AS next_delete",
+            {"id": post_id, "pending": T_PENDING, "sent": T_SENT, "delete_failed": T_DELETE_FAILED},
+        )
+        if row is None:
+            return
+        send_at = row["next_send"] or row["first_send"]
+        if send_at:
+            self.db.execute(
+                "UPDATE posts SET send_at=?, delete_at=?, updated_at=? WHERE id=?",
+                (send_at, row["next_delete"], now_iso(), post_id),
+            )
+
+    def set_pending_send_at(self, post_id: int, send_at: str) -> None:
+        """Muda o envio de todos os destinos pendentes (ex.: "enviar agora", "tentar de novo")."""
+        self.db.execute(
+            "UPDATE post_targets SET send_at=? WHERE post_id=? AND status=?", (send_at, post_id, T_PENDING)
+        )
+        self.sync_schedule(post_id)
 
     def set_delete_at(self, post_id: int, delete_at: str | None) -> None:
+        """Define (ou remove) a exclusão de todos os destinos cujas mensagens ainda existem ou virão."""
+        self.db.execute(
+            "UPDATE post_targets SET delete_at=? WHERE post_id=? AND status IN (?, ?, ?)",
+            (delete_at, post_id, T_PENDING, *T_LIVE),
+        )
         self.db.execute("UPDATE posts SET delete_at=?, updated_at=? WHERE id=?", (delete_at, now_iso(), post_id))
+        self.sync_schedule(post_id)
+
+    def set_target_delete_at(self, target_id: int, delete_at: str | None) -> None:
+        self.db.execute("UPDATE post_targets SET delete_at=? WHERE id=?", (delete_at, target_id))
+
+    def has_published(self, post_id: int) -> bool:
+        """Algum destino já recebeu a mensagem (publicada ou já apagada)?"""
+        row = self.db.one(
+            "SELECT 1 FROM post_targets WHERE post_id=? AND status IN (?, ?, ?) LIMIT 1",
+            (post_id, T_SENT, T_DELETE_FAILED, T_DELETED),
+        )
+        return row is not None
 
     def set_targets_status(self, post_id: int, status: str, only: tuple[str, ...] | None = None) -> None:
         if only:
@@ -483,6 +643,9 @@ class PostsRepo:
             "UPDATE post_targets SET status=?, message_ids=?, error=NULL, sent_at=? WHERE id=?",
             (T_SENT, json.dumps(message_ids), now_iso(), target_id),
         )
+
+    def mark_target_missed(self, target_id: int) -> None:
+        self.db.execute("UPDATE post_targets SET status=? WHERE id=?", (T_MISSED, target_id))
 
     def mark_target_failed(self, target_id: int, error: str) -> None:
         self.db.execute(
@@ -507,3 +670,10 @@ class PostsRepo:
                 self.media.delete(m["id"])
             self.db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
         return media
+
+
+def _summary(targets: list[TargetSpec]) -> tuple[str, str | None]:
+    """Horário-resumo do post: primeiro envio e primeira exclusão entre os destinos."""
+    send_at = min(t[2] for t in targets)
+    deletes = [t[3] for t in targets if t[3]]
+    return send_at, (min(deletes) if deletes else None)

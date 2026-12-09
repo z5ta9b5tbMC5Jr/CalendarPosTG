@@ -46,6 +46,9 @@
     <td width="50%" valign="top">
       <h3>🗓️ Agendamento por data e hora</h3>
       Escolha o dia e o horário, use atalhos como "Amanhã 09:00" e acompanhe tudo em fila, calendário mensal e contagem regressiva.
+      Precisa de horários diferentes? Use <b>horário por destino</b>: cada canal ou grupo recebe no próprio horário, com escalonamento automático (um a cada 15 min, 1 h…).
+      Organize seus chats em <b>pastas</b> (ex.: "Canais de vendas") e publique em todos de uma vez com um clique. As pastas ficam só no app, sem mexer na sua conta.
+      Grupos com <b>tópicos</b>? Escolha o tópico de cada post, ou salve um <b>tópico padrão</b> por grupo para ele já vir preenchido.
     </td>
   </tr>
   <tr>

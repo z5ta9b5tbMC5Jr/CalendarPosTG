@@ -5,7 +5,7 @@
 
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, Megaphone, Plus, RefreshCw, Search, Star, Users, X } from 'lucide-react'
+import { Check, Folders, Megaphone, Plus, RefreshCw, Search, Star, Users, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { Chat } from '@shared/types'
 import { ChatAvatar } from '@/components/ui/Avatar'
@@ -13,6 +13,7 @@ import { Popover } from '@/components/ui/Popover'
 import { Spinner } from '@/components/ui/Spinner'
 import { compactNumber } from '@/lib/format'
 import { useChats } from '@/store/chats'
+import { FOLDER_COLORS, useFolders } from '@/store/folders'
 
 export const KIND_LABEL: Record<Chat['kind'], string> = {
   channel: 'Canal',
@@ -29,6 +30,14 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | 'channel' | 'group' | 'fav'>('all')
+  const folders = useFolders((s) => s.list)
+  /** Pasta → ids que ainda existem na conta */
+  const folderIds = (chatIds: number[]): number[] => chatIds.filter((id) => chats.some((c) => c.id === id))
+  const toggleFolder = (chatIds: number[]): void => {
+    const ids = folderIds(chatIds)
+    const full = ids.length > 0 && ids.every((id) => value.includes(id))
+    onChange(full ? value.filter((id) => !ids.includes(id)) : [...new Set([...value, ...ids])])
+  }
 
   const selected = value.map((id) => chats.find((c) => c.id === id)).filter(Boolean) as Chat[]
   const filtered = useMemo(() => {
@@ -95,21 +104,35 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
               {label}
             </button>
           ))}
-          <div className="grow" />
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() =>
-              onChange(
-                allVisibleSelected
-                  ? value.filter((id) => !filtered.some((c) => c.id === id))
-                  : [...new Set([...value, ...filtered.map((c) => c.id)])]
-              )
-            }
-          >
-            {allVisibleSelected ? 'Limpar' : 'Selecionar todos'}
-          </button>
         </div>
+        {folders.length > 0 && (
+          <div className="target-popover__folders">
+            <span className="target-popover__folders-label">
+              <Folders size={12} /> Pastas
+            </span>
+            {folders.map((f) => {
+              const ids = folderIds(f.chatIds)
+              const got = ids.filter((id) => value.includes(id)).length
+              const state = !ids.length || got === 0 ? 'none' : got === ids.length ? 'full' : 'some'
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={clsx('folder-pick', `is-${state}`)}
+                  style={{ ['--folder' as string]: FOLDER_COLORS[f.color] }}
+                  disabled={!ids.length}
+                  onClick={() => toggleFolder(f.chatIds)}
+                  title={state === 'full' ? 'Remover todos desta pasta' : 'Adicionar todos desta pasta'}
+                >
+                  <span className="folder-pick__check">{state === 'full' ? <Check size={11} strokeWidth={3} /> : state === 'some' ? '–' : null}</span>
+                  {f.emoji && <span>{f.emoji}</span>}
+                  <span className="truncate">{f.name}</span>
+                  <span className="folder-pick__count">{state === 'some' ? `${got}/${ids.length}` : ids.length}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
         <div className="target-popover__list">
           {filtered.length === 0 && <div className="target-popover__empty">Nenhum chat encontrado.</div>}
           {filtered.map((c) => {
@@ -134,7 +157,22 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
           })}
         </div>
         <div className="target-popover__foot">
-          <span className="subtle">{value.length} selecionado(s)</span>
+          <span className="target-popover__count">
+            <span className="subtle">{value.length} selecionado(s)</span>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() =>
+                onChange(
+                  allVisibleSelected
+                    ? value.filter((id) => !filtered.some((c) => c.id === id))
+                    : [...new Set([...value, ...filtered.map((c) => c.id)])]
+                )
+              }
+            >
+              {allVisibleSelected ? 'Limpar' : 'Selecionar todos'}
+            </button>
+          </span>
           <button type="button" className="btn btn--primary btn--sm" onClick={() => setOpen(false)}>
             Concluir
           </button>

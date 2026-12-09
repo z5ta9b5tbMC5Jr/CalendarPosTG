@@ -18,7 +18,16 @@ import { relative } from '@/lib/format'
 import { confirm } from '@/store/confirm'
 import { useUpdate } from '@/store/update'
 
-export function UpdatesCard({ settings, set }: { settings: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void }) {
+export function UpdatesCard({
+  settings,
+  set,
+  appVersion
+}: {
+  settings: Settings
+  set: <K extends keyof Settings>(k: K, v: Settings[K]) => void
+  /** Versão do app (fallback enquanto o status do atualizador não chega) */
+  appVersion?: string
+}) {
   const status = useUpdate((s) => s.status)
   const { check, download, install } = useUpdate.getState()
   const [showNotes, setShowNotes] = useState(false)
@@ -61,7 +70,7 @@ export function UpdatesCard({ settings, set }: { settings: Settings; set: <K ext
         <span>
           Versão instalada
           <small className="subtle">
-            v{status?.currentVersion ?? '—'}
+            v{status?.currentVersion ?? appVersion ?? '—'}
             {status?.checkedAt && ` · verificado ${relative(status.checkedAt)}`}
           </small>
         </span>

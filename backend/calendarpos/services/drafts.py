@@ -29,6 +29,23 @@ class DraftService:
         s = v.as_obj(raw if raw is not None else {})
         send_at = v.opt_datetime(s, "sendAt")
         delete_at = v.opt_datetime(s, "deleteAt")
+        timings = []
+        for item in v.req_list(s, "targets", max_len=MAX_TARGETS_PER_POST) if s.get("targets") else []:
+            item = v.as_obj(item)
+            timings.append({
+                "chatId": v.req_int(item, "chatId"),
+                "sendAt": to_iso(v.opt_datetime(item, "sendAt")),
+                "deleteMode": v.one_of(item, "deleteMode", ("default", "none", "at"), "default"),
+                "deleteAt": to_iso(v.opt_datetime(item, "deleteAt")),
+            })
+        topics = []
+        for item in v.req_list(s, "topics", max_len=MAX_TARGETS_PER_POST) if s.get("topics") else []:
+            item = v.as_obj(item)
+            topics.append({
+                "chatId": v.req_int(item, "chatId"),
+                "topicId": v.req_int(item, "topicId", min_v=1),
+                "topicTitle": v.req_str(item, "topicTitle", min_len=1, max_len=128),
+            })
         return {
             "mode": v.one_of(s, "mode", ("at", "now"), "at"),
             "sendAt": to_iso(send_at),
@@ -36,6 +53,11 @@ class DraftService:
             "deleteMode": v.one_of(s, "deleteMode", ("after", "at"), "after"),
             "deleteAfterHours": v.opt_int(s, "deleteAfterHours", 24, min_v=1, max_v=24 * 366),
             "deleteAt": to_iso(delete_at),
+            # Horário por destino (opcional)
+            "perTarget": v.opt_bool(s, "perTarget", False),
+            "targets": timings,
+            # Tópico escolhido para cada grupo com tópicos
+            "topics": topics,
         }
 
     def _validate(self, p: dict[str, Any], draft_id: int | None) -> dict[str, Any]:

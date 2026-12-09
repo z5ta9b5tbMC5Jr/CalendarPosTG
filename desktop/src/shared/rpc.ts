@@ -18,6 +18,9 @@ import type {
   Chat,
   Draft,
   DraftInput,
+  Folder,
+  FolderInput,
+  ForumTopic,
   MediaItem,
   Post,
   PostInput,
@@ -25,7 +28,7 @@ import type {
   Settings,
   Stats,
   TelegramStatus,
-  TgUser
+  TgUser,
 } from './types'
 
 export interface RpcMethods {
@@ -44,6 +47,8 @@ export interface RpcMethods {
 
   'chats.list': { params: { refresh?: boolean }; result: Chat[] }
   'chats.setFavorite': { params: { id: number; favorite: boolean }; result: Chat[] }
+  'chats.topics': { params: { id: number }; result: ForumTopic[] }
+  'chats.setDefaultTopic': { params: { id: number; topicId: number | null; topicTitle: string | null }; result: Chat[] }
   'chats.avatar': { params: { id: number }; result: string | null }
 
   'posts.list': {
@@ -73,6 +78,11 @@ export interface RpcMethods {
   'drafts.get': { params: { id: number }; result: Draft }
   'drafts.save': { params: { draft: DraftInput }; result: Draft }
   'drafts.remove': { params: { id: number }; result: boolean }
+  'folders.list': { params: void; result: Folder[] }
+  'folders.save': { params: { folder: FolderInput }; result: Folder }
+  'folders.setMember': { params: { folderId: number; chatId: number; member: boolean }; result: Folder }
+  'folders.reorder': { params: { ids: number[] }; result: Folder[] }
+  'folders.remove': { params: { id: number }; result: boolean }
   'posts.stats': { params: void; result: Stats }
 
   'media.thumb': { params: { id: string }; result: string | null }
@@ -115,10 +125,17 @@ export const RENDERER_METHODS: ReadonlySet<string> = new Set<RpcMethod>([
   'posts.remove',
   'posts.measure',
   'posts.stats',
+  'chats.topics',
+  'chats.setDefaultTopic',
   'drafts.list',
   'drafts.get',
   'drafts.save',
   'drafts.remove',
+  'folders.list',
+  'folders.save',
+  'folders.setMember',
+  'folders.reorder',
+  'folders.remove',
   'media.thumb',
   'media.clone',
   'media.discard',

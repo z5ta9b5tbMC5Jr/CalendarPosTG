@@ -17,6 +17,8 @@ export interface ComposerParams {
   date?: string
   /** Rascunho a continuar editando */
   draftId?: number
+  /** Destinos já marcados (ex.: "Postar na pasta") */
+  targets?: number[]
 }
 
 export interface PageParams {

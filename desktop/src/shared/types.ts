@@ -31,6 +31,16 @@ export type TargetStatus =
 export type ChatKind = 'channel' | 'megagroup' | 'group' | 'self'
 
 /** Estado do agendamento salvo junto do rascunho */
+/** Exclusão de um destino no modo "horário por destino" */
+export type TargetDeleteMode = 'default' | 'none' | 'at'
+
+export interface DraftTargetTiming {
+  chatId: number
+  sendAt: string | null
+  deleteMode: TargetDeleteMode
+  deleteAt: string | null
+}
+
 export interface DraftSchedule {
   mode: 'at' | 'now'
   sendAt: string | null
@@ -38,6 +48,27 @@ export interface DraftSchedule {
   deleteMode: 'after' | 'at'
   deleteAfterHours: number
   deleteAt: string | null
+  /** Cada destino com o próprio horário */
+  perTarget?: boolean
+  targets?: DraftTargetTiming[]
+  /** Tópico escolhido para cada grupo com tópicos */
+  topics?: TopicChoice[]
+}
+
+/** Tópico escolhido para um grupo com tópicos (fórum) */
+export interface TopicChoice {
+  chatId: number
+  topicId: number
+  topicTitle: string
+}
+
+/** Tópico de um grupo-fórum do Telegram. O "Geral" tem id 1. */
+export interface ForumTopic {
+  id: number
+  title: string
+  iconColor: number
+  closed: boolean
+  pinned: boolean
 }
 
 export interface Draft {
@@ -87,6 +118,13 @@ export interface PostTarget {
   error: string | null
   sentAt: string | null
   deletedAt: string | null
+  /** Horário de envio deste destino */
+  sendAt: string | null
+  /** Exclusão automática deste destino */
+  deleteAt: string | null
+  /** Tópico do grupo (só em grupos com tópicos) */
+  topicId: number | null
+  topicTitle: string | null
 }
 
 export interface Post {
@@ -111,6 +149,10 @@ export interface PostInput {
   mediaIds: string[]
   sendAt: string
   deleteAt: string | null
+  /** Horários próprios por destino (sem esta lista, todos usam sendAt/deleteAt) */
+  schedules?: { chatId: number; sendAt: string; deleteAt: string | null }[]
+  /** Obrigatório para cada grupo com tópicos */
+  topics?: TopicChoice[]
   options: PostOptions
   note?: string | null
 }
@@ -123,6 +165,10 @@ export interface Chat {
   members: number | null
   favorite: boolean
   available: boolean
+  /** Supergrupo com tópicos: todo post precisa de um tópico */
+  forum: boolean
+  defaultTopicId: number | null
+  defaultTopicTitle: string | null
 }
 
 export interface TgUser {
@@ -231,4 +277,26 @@ export interface UpdateStatus {
   manual: boolean
   /** Página da Release da versão nova (ou da lista de Releases) */
   releaseUrl: string | null
+}
+
+/** Pastas locais de canais/grupos — só organização no app, nada muda na conta do Telegram. */
+export type FolderColor = 'violet' | 'blue' | 'cyan' | 'emerald' | 'amber' | 'orange' | 'rose' | 'pink' | 'slate'
+
+export interface Folder {
+  id: number
+  name: string
+  color: FolderColor
+  emoji: string | null
+  position: number
+  chatIds: number[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FolderInput {
+  id?: number
+  name: string
+  color: FolderColor
+  emoji: string | null
+  chatIds: number[]
 }

@@ -33,6 +33,9 @@ from .formatting import parse_html
 
 log = logging.getLogger(__name__)
 
+GENERAL_TOPIC_ID = 1
+MAX_TOPIC_PAGES = 10
+
 S_API_ID = "api_id"
 S_API_HASH = "api_hash"
 S_SESSION = "session"
@@ -313,11 +316,49 @@ class TelegramService:
                         "title": (getattr(ent, "title", None) or "Sem título")[:255],
                         "username": getattr(ent, "username", None),
                         "members": getattr(ent, "participants_count", None),
+                        # Supergrupo com tópicos: o post precisa ir para um tópico específico
+                        "forum": bool(kind == "megagroup" and getattr(ent, "forum", False)),
                     }
                 )
         except Exception as exc:
             raise translate(exc) from exc
         return out
+
+    async def fetch_topics(self, chat_id: int) -> list[dict[str, Any]]:
+        """Tópicos de um grupo-fórum (fixados primeiro). O "Geral" tem id 1."""
+        client = self._require_ready()
+        row = self.chats.get_row(chat_id)
+        if row is None or not row["forum"]:
+            raise RpcError("not_forum", "Este grupo não usa tópicos.")
+        peer = self._input_peer(chat_id)
+        topics: list[dict[str, Any]] = []
+        offset_date, offset_id, offset_topic = None, 0, 0
+        try:
+            for _ in range(MAX_TOPIC_PAGES):
+                res = await client(
+                    functions.messages.GetForumTopicsRequest(
+                        peer=peer, offset_date=offset_date, offset_id=offset_id, offset_topic=offset_topic, limit=100
+                    )
+                )
+                page = [t for t in res.topics if isinstance(t, tl.ForumTopic)]
+                for t in page:
+                    if getattr(t, "hidden", False) and t.id != GENERAL_TOPIC_ID:
+                        continue
+                    topics.append({
+                        "id": t.id,
+                        "title": (t.title or "Sem título")[:128],
+                        "iconColor": t.icon_color,
+                        "closed": bool(t.closed),
+                        "pinned": bool(t.pinned),
+                    })
+                if len(page) < 100 or len(topics) >= res.count:
+                    break
+                last = page[-1]
+                offset_date, offset_id, offset_topic = last.date, last.top_message, last.id
+        except Exception as exc:
+            raise translate(exc) from exc
+        unique = {t["id"]: t for t in topics}
+        return sorted(unique.values(), key=lambda t: (not t["pinned"], t["id"] != GENERAL_TOPIC_ID))
 
     def _input_peer(self, chat_id: int) -> Any:
         row = self.chats.get_row(chat_id)
@@ -355,11 +396,18 @@ class TelegramService:
 
     # ------------------------------------------------------------------ envio
     async def send_post(
-        self, chat_id: int, html: str, media_paths: list[Path], options: dict[str, Any]
+        self,
+        chat_id: int,
+        html: str,
+        media_paths: list[Path],
+        options: dict[str, Any],
+        topic_id: int | None = None,
     ) -> list[int]:
         client = self._require_ready()
         text, entities = parse_html(html)
         peer = self._input_peer(chat_id)
+        # Tópico: responde à mensagem-raiz dele. O "Geral" (id 1) recebe sem resposta.
+        reply_to = topic_id if topic_id and topic_id != GENERAL_TOPIC_ID else None
         silent = bool(options.get("silent"))
         async with self._send_lock:
             try:
@@ -367,14 +415,16 @@ class TelegramService:
                     files = [str(p) for p in media_paths]
                     if len(files) == 1:
                         res = await client.send_file(
-                            peer, files[0], caption=text, formatting_entities=entities, silent=silent
+                            peer, files[0], caption=text, formatting_entities=entities, silent=silent,
+                            reply_to=reply_to,
                         )
                     else:
                         # Álbum: legenda vai na primeira imagem; entidades como lista de listas
                         captions = [text] + [""] * (len(files) - 1)
                         ents = [entities] + [[] for _ in files[1:]]
                         res = await client.send_file(
-                            peer, files, caption=captions, formatting_entities=ents, silent=silent
+                            peer, files, caption=captions, formatting_entities=ents, silent=silent,
+                            reply_to=reply_to,
                         )
                 else:
                     res = await client.send_message(
@@ -383,6 +433,7 @@ class TelegramService:
                         formatting_entities=entities,
                         link_preview=not bool(options.get("disablePreview")),
                         silent=silent,
+                        reply_to=reply_to,
                     )
             except Exception as exc:
                 raise translate(exc) from exc

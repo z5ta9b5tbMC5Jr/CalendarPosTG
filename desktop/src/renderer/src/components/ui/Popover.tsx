@@ -35,18 +35,30 @@ export function Popover({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ top: number; left: number; width?: number; origin: string } | null>(null)
+  // Depois da primeira posição, mudanças de lugar deslizam (CSS) em vez de "pular"
+  const [placed, setPlaced] = useState(false)
+  const sideRef = useRef<string | null>(null)
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open) {
+      setPlaced(false)
+      sideRef.current = null
+      return
+    }
     const update = (): void => {
       const a = anchor.current?.getBoundingClientRect()
       const el = ref.current
       if (!a) return
       const w = el?.offsetWidth ?? 0
       const h = el?.offsetHeight ?? 0
-      let [side, align] = placement.split('-') as [string, string | undefined]
-      if (side === 'bottom' && a.bottom + offset + h > window.innerHeight - 8 && a.top - offset - h > 8) side = 'top'
-      if (side === 'top' && a.top - offset - h < 8) side = 'bottom'
+      const [preferred, align] = placement.split('-') as [string, string | undefined]
+      const fitsBottom = a.bottom + offset + h <= window.innerHeight - 8
+      const fitsTop = a.top - offset - h >= 8
+      // Mantém o lado escolhido ao abrir; só troca se deixar de caber e o outro lado couber
+      let side = sideRef.current ?? preferred
+      if (side === 'bottom' && !fitsBottom && fitsTop) side = 'top'
+      else if (side === 'top' && !fitsTop) side = 'bottom'
+      sideRef.current = side
       let left = align === 'end' ? a.right - w : align === 'start' ? a.left : a.left + a.width / 2 - w / 2
       left = Math.max(8, Math.min(left, window.innerWidth - w - 8))
       const top = side === 'bottom' ? a.bottom + offset : a.top - offset - h
@@ -58,13 +70,25 @@ export function Popover({
       })
     }
     update()
-    const raf = requestAnimationFrame(update)
-    window.addEventListener('resize', update)
-    window.addEventListener('scroll', update, true)
+    // Acompanha a âncora enquanto aberto: chips que quebram linha, textos de status e afins
+    // mudam o layout sem disparar resize/scroll. Só recalcula quando algo realmente mudou.
+    let last = ''
+    let frame = requestAnimationFrame(function track() {
+      const a = anchor.current?.getBoundingClientRect()
+      const el = ref.current
+      if (a) {
+        const key = `${a.top}|${a.left}|${a.width}|${a.height}|${el?.offsetWidth}|${el?.offsetHeight}|${window.innerWidth}|${window.innerHeight}`
+        if (key !== last) {
+          last = key
+          update()
+        }
+      }
+      frame = requestAnimationFrame(track)
+    })
+    const settle = setTimeout(() => setPlaced(true), 60)
     return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', update)
-      window.removeEventListener('scroll', update, true)
+      cancelAnimationFrame(frame)
+      clearTimeout(settle)
     }
   }, [open, anchor, placement, offset, matchWidth])
 
@@ -94,7 +118,7 @@ export function Popover({
       {open && (
         <motion.div
           ref={ref}
-          className={clsx('popover', className)}
+          className={clsx('popover', placed && 'is-placed', className)}
           style={{
             top: pos?.top ?? -9999,
             left: pos?.left ?? -9999,

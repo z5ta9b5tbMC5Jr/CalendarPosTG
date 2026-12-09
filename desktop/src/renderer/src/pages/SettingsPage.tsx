@@ -7,9 +7,10 @@ import clsx from 'clsx'
 import { motion } from 'motion/react'
 import {
   Bell,
+  Bug,
+  Code2,
   Check,
   FolderOpen,
-  ExternalLink,
   LogOut,
   Monitor,
   Moon,
@@ -17,12 +18,13 @@ import {
   Settings as SettingsIcon,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Sun,
   Timer,
   User
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { CREDITS, REPO_URL } from '@shared/meta'
+import { AUTHOR, RELEASES_URL, REPO_URL } from '@shared/meta'
 import type { Accent, AppInfo, ConfirmLevel, Settings, ThemeMode } from '@shared/types'
 import { LogoMark } from '@/components/layout/Logo'
 import { UpdatesCard } from '@/components/settings/UpdatesCard'
@@ -180,7 +182,7 @@ export function SettingsPage() {
         </Card>
 
         <Card className="settings__card">
-          <UpdatesCard settings={settings} set={set} />
+          <UpdatesCard settings={settings} set={set} appVersion={info?.version} />
         </Card>
 
         <Card className="settings__card">
@@ -231,21 +233,45 @@ export function SettingsPage() {
         </Card>
       </div>
 
-      <div className="credits">
-        <LogoMark size={34} />
-        <div className="credits__text">
-          <b>
-            CalendarPos<span className="accent-text">TG</span> v{info?.version}
-          </b>
-          <span className="credits__author">{CREDITS}</span>
-          <small className="subtle">
-            Software livre sob licença MIT · Electron {info?.electron} · {info?.platform}
-          </small>
+      <motion.footer
+        className="credits"
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <span className="credits__glow" aria-hidden />
+        <div className="credits__brand">
+          <span className="credits__logo">
+            <LogoMark size={44} />
+          </span>
+          <div className="credits__text">
+            <b className="credits__name">
+              CalendarPos<span className="accent-text">TG</span>
+            </b>
+            <span className="credits__author">
+              Desenvolvido por: <span className="credits__shine">{AUTHOR}</span>
+            </span>
+            <div className="credits__meta">
+              <span className="chip-mini">v{info?.version ?? '—'}</span>
+              <span className="chip-mini">Licença MIT</span>
+              <span className="chip-mini">Electron {info?.electron ?? '—'}</span>
+              <span className="chip-mini">{info?.platform ?? '—'}</span>
+            </div>
+          </div>
         </div>
-        <button className="link-btn" onClick={() => void window.calendarpos.app.openExternal(REPO_URL)}>
-          <ExternalLink size={13} /> Código-fonte
-        </button>
-      </div>
+        <div className="credits__actions">
+          <button className="credits__btn" onClick={() => void window.calendarpos.app.openExternal(REPO_URL)}>
+            <Code2 size={15} /> Código-fonte
+          </button>
+          <button className="credits__btn" onClick={() => void window.calendarpos.app.openExternal(RELEASES_URL)}>
+            <Sparkles size={15} /> Novidades
+          </button>
+          <button className="credits__btn" onClick={() => void window.calendarpos.app.openExternal(`${REPO_URL}/issues/new/choose`)}>
+            <Bug size={15} /> Reportar problema
+          </button>
+        </div>
+      </motion.footer>
     </div>
   )
 }

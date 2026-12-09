@@ -17,19 +17,20 @@
  * Desenvolvido por: Bypass-dev
  */
 import type { CalendarPosApi } from '../../../preload/index'
-import type { ActivityEntry, Chat, Draft, DraftInput, MediaItem, Post, PostStatus, Settings, TelegramStatus, UpdateStatus } from '@shared/types'
+import type { ActivityEntry, Chat, Draft, DraftInput, Folder, FolderInput, ForumTopic, MediaItem, Post, PostInput, PostStatus, Settings, TelegramStatus, UpdateStatus } from '@shared/types'
 
 const qs = new URLSearchParams(location.search)
 const now = Date.now()
 const iso = (offsetMin: number): string => new Date(now + offsetMin * 60_000).toISOString()
 
 const chats: Chat[] = [
-  { id: -1001, kind: 'channel', title: 'Tech Insights BR', username: 'techinsightsbr', members: 48210, favorite: true, available: true },
-  { id: -1002, kind: 'channel', title: 'Promoções Relâmpago ⚡', username: 'promorelampago', members: 132900, favorite: true, available: true },
-  { id: -1003, kind: 'megagroup', title: 'Comunidade Dev Brasil', username: 'devbrasil', members: 8740, favorite: false, available: true },
-  { id: -1004, kind: 'channel', title: 'Notícias do Dia', username: null, members: 2210, favorite: false, available: true },
-  { id: -1005, kind: 'group', title: 'Equipe Marketing', username: null, members: 14, favorite: false, available: true },
-  { id: 42, kind: 'self', title: 'Mensagens salvas', username: null, members: null, favorite: false, available: true }
+  { id: -1001, kind: 'channel', title: 'Tech Insights BR', username: 'techinsightsbr', members: 48210, favorite: true, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1002, kind: 'channel', title: 'Promoções Relâmpago ⚡', username: 'promorelampago', members: 132900, favorite: true, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1003, kind: 'megagroup', title: 'Comunidade Dev Brasil', username: 'devbrasil', members: 8740, favorite: false, available: true, forum: true, defaultTopicId: 4, defaultTopicTitle: 'Vagas' },
+  { id: -1006, kind: 'megagroup', title: 'Clube do Investidor', username: null, members: 1530, favorite: false, available: true, forum: true, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1004, kind: 'channel', title: 'Notícias do Dia', username: null, members: 2210, favorite: false, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1005, kind: 'group', title: 'Equipe Marketing', username: null, members: 14, favorite: false, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: 42, kind: 'self', title: 'Mensagens salvas', username: null, members: null, favorite: false, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null }
 ]
 
 let seq = 20
@@ -55,7 +56,11 @@ function post(status: PostStatus, sendOffset: number, source: string, targets: n
       messageIds: [],
       error: status === 'failed' ? 'É preciso ser administrador com permissão de postar.' : null,
       sentAt: null,
-      deletedAt: null
+      deletedAt: null,
+      sendAt: (extra.sendAt as string | undefined) ?? iso(sendOffset),
+      deleteAt: (extra.deleteAt as string | null | undefined) ?? null,
+      topicId: null,
+      topicTitle: null
     })),
     ...extra
   }
@@ -75,6 +80,13 @@ const posts: Post[] = [
 ]
 
 const noSchedule = { mode: 'at' as const, sendAt: null, deleteOn: false, deleteMode: 'after' as const, deleteAfterHours: 24, deleteAt: null }
+// Pastas de demonstração
+let folderSeq = 3
+const folders: Folder[] = [
+  { id: 1, name: 'Canais de vendas', color: 'amber', emoji: '🛒', position: 0, chatIds: [chats[1].id, chats[3].id], createdAt: iso(-9000), updatedAt: iso(-900) },
+  { id: 2, name: 'Comunidades', color: 'emerald', emoji: '💬', position: 1, chatIds: chats.slice(2, 5).map((c) => c.id), createdAt: iso(-9000), updatedAt: iso(-900) }
+]
+
 let draftSeq = 5
 const drafts: Draft[] = [
   {
@@ -188,6 +200,19 @@ function handle(method: string, p: Record<string, unknown>): unknown {
         if (c) c.favorite = Boolean(p.favorite)
       }
       return chats
+    case 'chats.topics':
+      return [
+        { id: 1, title: 'Geral', iconColor: 0, closed: false, pinned: false },
+        { id: 2, title: 'Avisos', iconColor: 0xffd67e, closed: true, pinned: true },
+        { id: 3, title: 'Dúvidas', iconColor: 0x6fb9f0, closed: false, pinned: false },
+        { id: 4, title: 'Vagas', iconColor: 0x8eee98, closed: false, pinned: false },
+        { id: 5, title: 'Off-topic', iconColor: 0xff93b2, closed: false, pinned: false }
+      ] satisfies ForumTopic[]
+    case 'chats.setDefaultTopic': {
+      const c = chats.find((x) => x.id === p.id)
+      if (c) Object.assign(c, { defaultTopicId: p.topicId ?? null, defaultTopicTitle: p.topicTitle ?? null })
+      return chats
+    }
     case 'chats.avatar':
       return null
     case 'posts.list':
@@ -205,6 +230,33 @@ function handle(method: string, p: Record<string, unknown>): unknown {
       return drafts.find((d) => d.id === p.id)
     case 'drafts.save':
       return saveDraft(p.draft as DraftInput)
+    case 'folders.list':
+      return folders
+    case 'folders.save': {
+      const input = p.folder as FolderInput
+      const now = new Date().toISOString()
+      const existing = folders.find((f) => f.id === input.id)
+      if (existing) {
+        Object.assign(existing, { name: input.name, color: input.color, emoji: input.emoji, chatIds: [...new Set(input.chatIds)], updatedAt: now })
+        return existing
+      }
+      const created: Folder = { id: folderSeq++, name: input.name, color: input.color, emoji: input.emoji, position: folders.length, chatIds: [...new Set(input.chatIds)], createdAt: now, updatedAt: now }
+      folders.push(created)
+      return created
+    }
+    case 'folders.setMember': {
+      const f = folders.find((x) => x.id === p.folderId) as Folder
+      const id = p.chatId as number
+      f.chatIds = p.member ? [...new Set([...f.chatIds, id])] : f.chatIds.filter((x) => x !== id)
+      return f
+    }
+    case 'folders.reorder':
+      return folders
+    case 'folders.remove': {
+      const i = folders.findIndex((f) => f.id === p.id)
+      if (i >= 0) folders.splice(i, 1)
+      return true
+    }
     case 'drafts.remove': {
       const i = drafts.findIndex((d) => d.id === p.id)
       if (i >= 0) drafts.splice(i, 1)
@@ -215,8 +267,21 @@ function handle(method: string, p: Record<string, unknown>): unknown {
         const i = drafts.findIndex((d) => d.id === p.draftId)
         if (i >= 0) drafts.splice(i, 1)
       }
-      const input = p.post as Post & { targets: number[] }
+      const input = p.post as PostInput
       const created = post('scheduled', 0, input.source, input.targets, { sendAt: input.sendAt, deleteAt: input.deleteAt, options: input.options })
+      // Horário por destino (mesma regra do backend: o post mostra o próximo envio)
+      for (const tp of input.topics ?? []) {
+        const t = created.targets.find((x) => x.chatId === tp.chatId)
+        if (t) Object.assign(t, { topicId: tp.topicId, topicTitle: tp.topicTitle })
+      }
+      for (const sch of input.schedules ?? []) {
+        const t = created.targets.find((x) => x.chatId === sch.chatId)
+        if (t) Object.assign(t, { sendAt: sch.sendAt, deleteAt: sch.deleteAt })
+      }
+      if (input.schedules?.length) {
+        created.sendAt = created.targets.map((t) => t.sendAt as string).sort()[0]
+        created.deleteAt = created.targets.map((t) => t.deleteAt).filter((d): d is string => !!d).sort()[0] ?? null
+      }
       posts.push(created)
       return created
     }

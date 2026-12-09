@@ -5,8 +5,8 @@
 
 import clsx from 'clsx'
 import { addDays, addHours, addMinutes, isBefore, setHours, setMinutes, startOfMinute } from 'date-fns'
-import { motion } from 'motion/react'
-import { AlertCircle, CalendarCheck, CheckCircle2, Circle, CloudOff, Eye, FilePen, PenSquare, Rocket, Save, Send, Trash2, Zap } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { AlertCircle, CalendarCheck, CheckCircle2, Circle, CloudOff, Eye, FilePen, PenSquare, Rocket, Save, Send, SplitSquareVertical, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Chat, Draft, DraftInput, MediaItem, Post, PostInput, PostOptions } from '@shared/types'
 import { DateTimePicker } from '@/components/composer/DateTimePicker'
@@ -14,6 +14,8 @@ import { Editor } from '@/components/composer/Editor'
 import { MediaPanel } from '@/components/composer/MediaPanel'
 import { ScheduleSummary } from '@/components/composer/ScheduleSummary'
 import { TargetPicker } from '@/components/composer/TargetPicker'
+import { TargetSchedule, type TargetTiming } from '@/components/composer/TargetSchedule'
+import { type TopicPick, TopicRows } from '@/components/composer/TopicSelect'
 import { TelegramPreview } from '@/components/preview/TelegramPreview'
 import { ChatAvatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
@@ -49,6 +51,9 @@ interface DraftValues {
   deleteMode: 'after' | 'at'
   deleteAfter: number
   deleteAt: Date | null
+  perTarget: boolean
+  timings: Record<number, TargetTiming>
+  topics: Record<number, TopicPick>
 }
 
 function toDraftInput(v: DraftValues): Omit<DraftInput, 'id'> {
@@ -64,9 +69,31 @@ function toDraftInput(v: DraftValues): Omit<DraftInput, 'id'> {
       deleteOn: v.deleteOn,
       deleteMode: v.deleteMode,
       deleteAfterHours: v.deleteAfter,
-      deleteAt: v.deleteAt ? v.deleteAt.toISOString() : null
+      deleteAt: v.deleteAt ? v.deleteAt.toISOString() : null,
+      perTarget: v.perTarget,
+      targets: v.perTarget
+        ? v.targets.map((id) => {
+            const t = v.timings[id]
+            return {
+              chatId: id,
+              sendAt: t?.sendAt ? t.sendAt.toISOString() : null,
+              deleteMode: t?.deleteMode ?? 'default',
+              deleteAt: t?.deleteAt ? t.deleteAt.toISOString() : null
+            }
+          })
+        : [],
+      topics: v.targets
+        .filter((id) => v.topics[id])
+        .map((id) => ({ chatId: id, topicId: v.topics[id].id, topicTitle: v.topics[id].title }))
     }
   }
+}
+
+/** Data futura ou null (horários vencidos de rascunhos/edições voltam a ser escolhidos) */
+function future(iso: string | null | undefined): Date | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  return isBefore(d, new Date()) ? null : d
 }
 
 function draftToValues(d: Draft): DraftValues {
@@ -82,7 +109,15 @@ function draftToValues(d: Draft): DraftValues {
     deleteOn: d.schedule.deleteOn,
     deleteMode: d.schedule.deleteMode,
     deleteAfter: d.schedule.deleteAfterHours,
-    deleteAt: d.schedule.deleteAt ? new Date(d.schedule.deleteAt) : null
+    deleteAt: d.schedule.deleteAt ? new Date(d.schedule.deleteAt) : null,
+    perTarget: !!d.schedule.perTarget,
+    timings: Object.fromEntries(
+      (d.schedule.targets ?? []).map((t) => [
+        t.chatId,
+        { sendAt: future(t.sendAt), deleteMode: t.deleteMode, deleteAt: t.deleteAt ? new Date(t.deleteAt) : null }
+      ])
+    ),
+    topics: Object.fromEntries((d.schedule.topics ?? []).map((t) => [t.chatId, { id: t.topicId, title: t.topicTitle }]))
   }
 }
 
@@ -133,6 +168,11 @@ export function ComposerPage() {
   const [deleteOn, setDeleteOn] = useState(false)
   const [deleteMode, setDeleteMode] = useState<'after' | 'at'>('after')
   const [deleteAfter, setDeleteAfter] = useState(24)
+  // Horário por destino
+  const [perTarget, setPerTarget] = useState(false)
+  const [timings, setTimings] = useState<Record<number, TargetTiming>>({})
+  // Tópico de cada grupo com tópicos
+  const [topics, setTopics] = useState<Record<number, TopicPick>>({})
   const [deleteAt, setDeleteAt] = useState<Date | null>(null)
   const [options, setOptions] = useState<PostOptions>({
     silent: settings?.defaultSilent ?? false,
@@ -146,6 +186,16 @@ export function ComposerPage() {
   const [restoredDraft, setRestoredDraft] = useState(false)
   const [draftId, setDraftId] = useState<number | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
+  // O que aparece na tela: salvamentos rápidos (quase todos) não piscam "Salvando…";
+  // o indicador só surge se o salvamento demorar de verdade.
+  const [shownSave, setShownSave] = useState<SaveState>('idle')
+  useEffect(() => {
+    if (saveState === 'pending' || saveState === 'saving') {
+      const t = setTimeout(() => setShownSave('saving'), 1200)
+      return () => clearTimeout(t)
+    }
+    setShownSave(saveState)
+  }, [saveState])
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const initialMedia = useRef<Set<string>>(new Set())
   const ready = useRef(false)
@@ -189,6 +239,11 @@ export function ComposerPage() {
     const fill = (p: Post, asTemplate: boolean): void => {
       setSource(p.source)
       setTargets(p.targets.map((t) => t.chatId))
+      setTopics(
+        Object.fromEntries(
+          p.targets.filter((t) => t.topicId && t.topicTitle).map((t) => [t.chatId, { id: t.topicId as number, title: t.topicTitle as string }])
+        )
+      )
       setMedia(p.media)
       setOptions(p.options)
       setNote(p.note ?? '')
@@ -199,6 +254,24 @@ export function ComposerPage() {
           setDeleteOn(true)
           setDeleteMode('at')
           setDeleteAt(new Date(p.deleteAt))
+        }
+        // Destinos com horários diferentes entre si: abre no modo "horário por destino"
+        const distinct = new Set(p.targets.map((t) => `${t.sendAt}|${t.deleteAt}`))
+        if (p.targets.length > 1 && distinct.size > 1) {
+          setPerTarget(true)
+          setDeleteOn(false)
+          setTimings(
+            Object.fromEntries(
+              p.targets.map((t) => [
+                t.chatId,
+                {
+                  sendAt: future(t.sendAt) ?? defaultSendAt(),
+                  deleteMode: t.deleteAt ? ('at' as const) : ('none' as const),
+                  deleteAt: t.deleteAt ? new Date(t.deleteAt) : null
+                }
+              ])
+            )
+          )
         }
       } else if (p.deleteAt) {
         const gapH = Math.round((new Date(p.deleteAt).getTime() - new Date(p.sendAt).getTime()) / 3_600_000)
@@ -242,6 +315,9 @@ export function ComposerPage() {
           setDeleteMode(v.deleteMode)
           setDeleteAfter(v.deleteAfter)
           setDeleteAt(v.deleteAt)
+          setPerTarget(v.perTarget)
+          setTimings(v.timings)
+          setTopics(v.topics)
           draftIdRef.current = d.id
           lastSavedRef.current = JSON.stringify(toDraftInput(v))
           setDraftId(d.id)
@@ -259,6 +335,8 @@ export function ComposerPage() {
     if (params?.template) {
       fill(params.template, true)
       if (params.template.media.length) toast.info('Post duplicado', 'Ajuste a data e confirme o novo agendamento.')
+    } else if (params?.targets?.length) {
+      setTargets(params.targets)
     } else if (params?.date) {
       const d = new Date(params.date)
       const base = setMinutes(setHours(d, 9), 0)
@@ -273,6 +351,31 @@ export function ComposerPage() {
     [targets, chats]
   )
 
+  useEffect(() => {
+    if (!perTarget) return
+    setTimings((prev) => {
+      const missing = targets.filter((id) => !prev[id])
+      if (!missing.length) return prev
+      const next = { ...prev }
+      for (const id of missing) next[id] = { sendAt: sendAt, deleteMode: 'default', deleteAt: null }
+      return next
+    })
+  }, [perTarget, targets, sendAt])
+
+  // Grupos com tópicos: já vem com o tópico padrão salvo em "Canais e grupos"
+  const forumChats = selectedChats.filter((c) => c.forum)
+  useEffect(() => {
+    const missing = forumChats.filter((c) => !topics[c.id] && c.defaultTopicId && c.defaultTopicTitle)
+    if (!missing.length) return
+    setTopics((prev) => {
+      const next = { ...prev }
+      for (const c of missing) next[c.id] = { id: c.defaultTopicId as number, title: c.defaultTopicTitle as string }
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forumChats.map((c) => c.id).join(','), chats])
+  const missingTopics = forumChats.filter((c) => !topics[c.id])
+
   // ------------------------------------------------------------ rascunho automático
   // Posts novos são salvos sozinhos no banco local (vários rascunhos, sobrevivem a
   // fechamentos inesperados). Na edição de um post agendado nada é salvo até confirmar.
@@ -285,7 +388,7 @@ export function ComposerPage() {
     setDirty(false)
     const hasContent = !!source.trim() || targets.length > 0 || media.length > 0
     if (!hasContent && draftIdRef.current === null) return
-    const input = toDraftInput({ source, targets, media, options, note, sendMode, sendAt, deleteOn, deleteMode, deleteAfter, deleteAt })
+    const input = toDraftInput({ source, targets, media, options, note, sendMode, sendAt, deleteOn, deleteMode, deleteAfter, deleteAt, perTarget, timings, topics })
     if (JSON.stringify(input) === lastSavedRef.current) return
     latestRef.current = input
     setSaveState('pending')
@@ -295,7 +398,7 @@ export function ComposerPage() {
     }, AUTOSAVE_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, targets, media, options, note, sendMode, sendAt, deleteOn, deleteMode, deleteAfter, deleteAt, editId, setDirty])
+  }, [source, targets, media, options, note, sendMode, sendAt, deleteOn, deleteMode, deleteAfter, deleteAt, perTarget, timings, topics, editId, setDirty])
 
   // Ao sair da tela, grava imediatamente a última edição pendente
   useEffect(
@@ -319,20 +422,60 @@ export function ComposerPage() {
         : null
       : deleteAt
 
+  // Horário por destino só faz sentido agendando para 2+ destinos
+  const usePerTarget = perTarget && sendMode === 'schedule' && targets.length > 1
+  /** Regra geral de exclusão aplicada a um envio (opção "Padrão" de cada destino) */
+  const defaultDeleteFor = (send: Date): Date | null =>
+    !deleteOn ? null : deleteMode === 'after' ? addHours(send, deleteAfter) : deleteAt
+  /** Plano final de cada destino: quando envia e quando apaga */
+  const plan = selectedChats.map((c) => {
+    const t = timings[c.id]
+    const send = usePerTarget ? (t?.sendAt ?? null) : effectiveSend
+    const del = !send
+      ? null
+      : !usePerTarget || !t || t.deleteMode === 'default'
+        ? defaultDeleteFor(send)
+        : t.deleteMode === 'none'
+          ? null
+          : t.deleteAt
+    return { chat: c, sendAt: send, deleteAt: del, ownDelete: usePerTarget && t?.deleteMode === 'at' }
+  })
+  const targetErrors: Record<number, string> = {}
+  if (usePerTarget) {
+    for (const p of plan) {
+      if (!p.sendAt || isBefore(p.sendAt, addMinutes(new Date(), -1))) targetErrors[p.chat.id] = 'Escolha uma data futura para este destino.'
+      else if (p.ownDelete && !p.deleteAt) targetErrors[p.chat.id] = 'Escolha quando apagar neste destino.'
+      else if (p.deleteAt && isBefore(p.deleteAt, addMinutes(p.sendAt, 1)))
+        targetErrors[p.chat.id] = 'A exclusão deve ser pelo menos 1 minuto após a publicação deste destino.'
+    }
+  }
+  const planSends = plan.map((p) => p.sendAt).filter((d): d is Date => !!d)
+  const firstSend = planSends.length ? new Date(Math.min(...planSends.map((d) => d.getTime()))) : null
+  const lastSend = planSends.length ? new Date(Math.max(...planSends.map((d) => d.getTime()))) : null
+
   const errors = {
     targets: targets.length === 0 ? 'Escolha pelo menos um destino.' : null,
+    topics: missingTopics.length
+      ? `Escolha o tópico de ${missingTopics.map((c) => c.title).join(', ')}.`
+      : null,
     content:
       length === 0 && media.length === 0
         ? 'Escreva um texto ou anexe uma imagem.'
         : length > limit
           ? `Texto acima do limite (${length}/${limit}).`
           : null,
-    sendAt:
-      sendMode === 'schedule' && (!sendAt || isBefore(sendAt, addMinutes(new Date(), -1)))
+    sendAt: usePerTarget
+      ? Object.keys(targetErrors).length
+        ? 'Confira os horários de cada destino.'
+        : null
+      : sendMode === 'schedule' && (!sendAt || isBefore(sendAt, addMinutes(new Date(), -1)))
         ? 'Escolha uma data futura para a publicação.'
         : null,
-    deleteAt:
-      deleteOn && (!effectiveDelete || !effectiveSend || isBefore(effectiveDelete, addMinutes(effectiveSend, 1)))
+    deleteAt: usePerTarget
+      ? deleteOn && deleteMode === 'at' && !deleteAt
+        ? 'Escolha a data da exclusão padrão.'
+        : null
+      : deleteOn && (!effectiveDelete || !effectiveSend || isBefore(effectiveDelete, addMinutes(effectiveSend, 1)))
         ? 'A exclusão deve ser pelo menos 1 minuto após a publicação.'
         : null
   }
@@ -341,8 +484,9 @@ export function ComposerPage() {
 
   const checklist = [
     { label: 'Destino escolhido', ok: !errors.targets },
+    ...(forumChats.length ? [{ label: 'Tópicos dos grupos', ok: !errors.topics }] : []),
     { label: 'Conteúdo pronto', ok: !errors.content },
-    { label: 'Data de publicação', ok: !errors.sendAt },
+    { label: usePerTarget ? 'Horários dos destinos' : 'Data de publicação', ok: !errors.sendAt },
     ...(deleteOn ? [{ label: 'Exclusão programada', ok: !errors.deleteAt }] : [])
   ]
 
@@ -385,13 +529,17 @@ export function ComposerPage() {
       toast.error('Confira o post', firstError)
       return
     }
-    const sendDate = sendMode === 'now' ? new Date() : (sendAt as Date)
+    const sendDate = sendMode === 'now' ? new Date() : usePerTarget ? (firstSend as Date) : (sendAt as Date)
+    const spread = usePerTarget && firstSend && lastSend && firstSend.getTime() !== lastSend.getTime()
+    const anyDelete = plan.some((p) => p.deleteAt)
     const ok = await confirm({
       title: editId ? 'Salvar alterações?' : sendMode === 'now' ? 'Publicar agora?' : 'Confirmar agendamento',
       description:
         sendMode === 'now'
           ? 'O post será enviado assim que você confirmar.'
-          : `O post será publicado ${friendlyDateTime(sendDate).toLowerCase()} usando sua conta.`,
+          : spread
+            ? `Cada destino será publicado no próprio horário, de ${friendlyDateTime(firstSend).toLowerCase()} a ${friendlyDateTime(lastSend).toLowerCase()}.`
+            : `O post será publicado ${friendlyDateTime(sendDate).toLowerCase()} usando sua conta.`,
       summary: (
         <ScheduleSummary
           source={source}
@@ -401,13 +549,20 @@ export function ComposerPage() {
           sendNow={sendMode === 'now'}
           deleteAt={effectiveDelete}
           options={options}
+          plan={usePerTarget ? plan.map((p) => ({ chat: p.chat, sendAt: p.sendAt as Date, deleteAt: p.deleteAt })) : undefined}
+          topics={Object.fromEntries(forumChats.map((c) => [c.id, topics[c.id]?.title ?? '']))}
         />
       ),
       checks: [
         'Revisei o texto e a formatação na prévia',
         `Os ${selectedChats.length} destino(s) estão corretos`,
-        sendMode === 'now' ? 'Quero publicar imediatamente' : 'A data e a hora de publicação estão corretas',
-        ...(effectiveDelete ? ['A exclusão automática está no horário certo'] : [])
+        ...(forumChats.length ? ['O tópico de cada grupo está certo'] : []),
+        sendMode === 'now'
+          ? 'Quero publicar imediatamente'
+          : usePerTarget
+            ? 'O horário de cada destino está correto'
+            : 'A data e a hora de publicação estão corretas',
+        ...((usePerTarget ? anyDelete : effectiveDelete) ? ['A exclusão automática está no horário certo'] : [])
       ],
       confirmLabel: editId ? 'Salvar' : sendMode === 'now' ? 'Publicar' : 'Agendar',
       icon: sendMode === 'now' ? <Rocket size={22} /> : <CalendarCheck size={22} />
@@ -415,7 +570,7 @@ export function ComposerPage() {
     if (!ok) return
 
     // Recalcula no momento da confirmação (o usuário pode ter demorado)
-    const finalSend = sendMode === 'now' ? new Date() : (sendAt as Date)
+    const finalSend = sendMode === 'now' ? new Date() : usePerTarget ? (firstSend as Date) : (sendAt as Date)
     const finalDelete = !deleteOn ? null : deleteMode === 'after' ? addHours(finalSend, deleteAfter) : deleteAt
     const input: PostInput = {
       source,
@@ -423,7 +578,16 @@ export function ComposerPage() {
       targets,
       mediaIds: media.map((m) => m.id),
       sendAt: finalSend.toISOString(),
-      deleteAt: finalDelete ? finalDelete.toISOString() : null,
+      deleteAt: usePerTarget ? null : finalDelete ? finalDelete.toISOString() : null,
+      // Cada destino leva o próprio envio e a própria exclusão (sempre explícita)
+      schedules: usePerTarget
+        ? plan.map((p) => ({
+            chatId: p.chat.id,
+            sendAt: (p.sendAt as Date).toISOString(),
+            deleteAt: p.deleteAt ? p.deleteAt.toISOString() : null
+          }))
+        : undefined,
+      topics: forumChats.map((c) => ({ chatId: c.id, topicId: topics[c.id].id, topicTitle: topics[c.id].title })),
       options,
       note: note.trim() || null
     }
@@ -492,36 +656,43 @@ export function ComposerPage() {
           subtitle={
             editId ? (
               'Edite o conteúdo e confirme para reagendar.'
-            ) : restoredDraft || saveState !== 'idle' ? (
-              <span className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            ) : restoredDraft || shownSave !== 'idle' ? (
+              <span className="composer-sub">
                 {restoredDraft && (
                   <span className="badge badge--accent">
                     <FilePen size={12} /> {draftId ? `Rascunho #${draftId}` : 'Rascunho restaurado'}
                   </span>
                 )}
-                <span
-                  className={clsx('composer-save', saveState === 'saved' && 'composer-save--saved', saveState === 'error' && 'composer-save--error')}
+                <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={shownSave === 'saved' ? `saved-${savedAt?.getTime() ?? 0}` : shownSave}
+                  className={clsx('composer-save', shownSave === 'saved' && 'composer-save--saved', shownSave === 'error' && 'composer-save--error')}
                   role="status"
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -3 }}
+                  transition={{ duration: 0.16 }}
                 >
-                  {saveState === 'error' ? (
+                  {shownSave === 'error' ? (
                     <>
                       <CloudOff size={14} /> Não foi possível salvar o rascunho
                     </>
-                  ) : saveState === 'saved' ? (
+                  ) : shownSave === 'saved' ? (
                     <>
                       <CheckCircle2 size={14} /> Rascunho salvo automaticamente{savedAt ? ` às ${fmt(savedAt, 'HH:mm')}` : ''}
                     </>
-                  ) : saveState === 'idle' ? (
+                  ) : shownSave === 'idle' ? (
                     'continuando de onde você parou'
                   ) : (
                     <>
                       <Spinner size={12} /> Salvando rascunho…
                     </>
                   )}
-                </span>
+                </motion.span>
+                </AnimatePresence>
               </span>
             ) : (
-              'Escreva, escolha os destinos e agende — veja a prévia ao lado. O rascunho é salvo sozinho.'
+              <span className="composer-sub">Escreva, escolha os destinos e agende — veja a prévia ao lado. O rascunho é salvo sozinho.</span>
             )
           }
           actions={
@@ -540,9 +711,23 @@ export function ComposerPage() {
           }
         />
 
-        <Step n={1} title="Destinos" done={!errors.targets}>
+        <Step n={1} title="Destinos" done={!errors.targets && !errors.topics}>
           <TargetPicker value={targets} onChange={setTargets} invalid={touched && !!errors.targets} />
           {touched && errors.targets && <p className="field__error">{errors.targets}</p>}
+          <TopicRows
+            chats={forumChats}
+            value={topics}
+            touched={touched}
+            onChange={(id, t) =>
+              setTopics((prev) => {
+                const next = { ...prev }
+                if (t) next[id] = t
+                else delete next[id]
+                return next
+              })
+            }
+          />
+          {touched && errors.topics && <p className="field__error">{errors.topics}</p>}
         </Step>
 
         <Step n={2} title="Conteúdo" done={!errors.content}>
@@ -579,7 +764,8 @@ export function ComposerPage() {
               />
               {sendMode === 'schedule' ? (
                 <motion.div className="col" style={{ gap: 10 }} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
-                  <DateTimePicker value={sendAt} onChange={setSendAt} min={new Date()} invalid={touched && !!errors.sendAt} />
+                  {usePerTarget && <span className="schedule__sublabel">Horário base · usado ao escalonar e para novos destinos</span>}
+                  <DateTimePicker value={sendAt} onChange={setSendAt} min={new Date()} invalid={!usePerTarget && touched && !!errors.sendAt} />
                   <div className="chips">
                     {sendPresets.map((p) => (
                       <button
@@ -598,7 +784,22 @@ export function ComposerPage() {
                   <Zap size={14} /> Será publicado imediatamente após a confirmação.
                 </p>
               )}
-              {touched && errors.sendAt && <p className="field__error">{errors.sendAt}</p>}
+              {sendMode === 'schedule' && (
+                <div className={clsx('per-target-toggle', targets.length < 2 && 'is-disabled')}>
+                  <Switch
+                    checked={usePerTarget}
+                    disabled={targets.length < 2}
+                    onChange={setPerTarget}
+                    label={
+                      <span className="row" style={{ gap: 6 }}>
+                        <SplitSquareVertical size={15} /> Horário por destino
+                      </span>
+                    }
+                    description={targets.length < 2 ? 'Escolha 2 ou mais destinos para usar' : 'Cada canal/grupo com o próprio horário'}
+                  />
+                </div>
+              )}
+              {touched && errors.sendAt && !usePerTarget && <p className="field__error">{errors.sendAt}</p>}
             </div>
 
             <div className={clsx('schedule__block', !deleteOn && 'is-off')}>
@@ -610,7 +811,7 @@ export function ComposerPage() {
                     <Trash2 size={15} /> Apagar automaticamente
                   </span>
                 }
-                description="Remove a mensagem dos destinos no momento definido"
+                description={usePerTarget ? 'Regra padrão: cada destino conta a partir do próprio envio' : 'Remove a mensagem dos destinos no momento definido'}
               />
               {deleteOn && (
                 <motion.div className="col" style={{ gap: 10 }} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
@@ -641,7 +842,7 @@ export function ComposerPage() {
                       invalid={touched && !!errors.deleteAt}
                     />
                   )}
-                  {effectiveDelete && !errors.deleteAt && (
+                  {effectiveDelete && !errors.deleteAt && !usePerTarget && (
                     <p className="hint-line">
                       <Trash2 size={13} /> Será apagado: <b>{friendlyDateTime(effectiveDelete)}</b>
                     </p>
@@ -650,6 +851,22 @@ export function ComposerPage() {
                 </motion.div>
               )}
             </div>
+            <AnimatePresence initial={false}>
+              {usePerTarget && (
+                <TargetSchedule
+                  key="tsched"
+                  chats={selectedChats}
+                  timings={timings}
+                  base={sendAt}
+                  defaultDelete={defaultDeleteFor}
+                  errors={targetErrors}
+                  touched={touched}
+                  onChange={(id, patch) => setTimings((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { sendAt, deleteMode: 'default', deleteAt: null }), ...patch } }))}
+                  onReplace={setTimings}
+                />
+              )}
+            </AnimatePresence>
+            {touched && errors.sendAt && usePerTarget && <p className="field__error schedule__full">{errors.sendAt}</p>}
           </div>
         </Step>
 
@@ -711,7 +928,7 @@ export function ComposerPage() {
           media={media}
           chat={previewChat}
           extraTargets={Math.max(0, selectedChats.length - 1)}
-          sendAt={effectiveSend}
+          sendAt={usePerTarget ? (plan.find((p) => p.chat.id === previewChat?.id)?.sendAt ?? effectiveSend) : effectiveSend}
           options={options}
         />
         <div className="checklist">
@@ -733,8 +950,14 @@ export function ComposerPage() {
           ) : (
             <span className="muted">
               {targets.length ? `${targets.length} destino(s)` : 'Nenhum destino'} ·{' '}
-              {sendMode === 'now' ? 'publicação imediata' : sendAt ? friendlyDateTime(sendAt) : 'sem data'}
-              {effectiveDelete && ` · apaga ${friendlyDateTime(effectiveDelete).toLowerCase()}`}
+              {sendMode === 'now'
+                ? 'publicação imediata'
+                : usePerTarget && firstSend && lastSend && firstSend.getTime() !== lastSend.getTime()
+                  ? `horário por destino · de ${fmt(firstSend, 'dd/MM HH:mm')} a ${fmt(lastSend, 'dd/MM HH:mm')}`
+                  : sendAt
+                    ? friendlyDateTime(usePerTarget && firstSend ? firstSend : sendAt)
+                    : 'sem data'}
+              {!usePerTarget && effectiveDelete && ` · apaga ${friendlyDateTime(effectiveDelete).toLowerCase()}`}
             </span>
           )}
         </div>

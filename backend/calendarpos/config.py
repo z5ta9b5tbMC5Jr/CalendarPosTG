@@ -18,6 +18,9 @@ CAPTION_LIMIT = 1024
 MAX_MEDIA_PER_POST = 10
 MAX_TARGETS_PER_POST = 50
 MAX_DRAFTS = 500
+MAX_FOLDERS = 100
+MAX_CHATS_PER_FOLDER = 1000
+FOLDER_COLORS = ("violet", "blue", "cyan", "emerald", "amber", "orange", "rose", "pink", "slate")
 
 # Limites de entrada (defesa contra abuso / DoS local)
 MAX_IMAGE_BYTES = 10 * 1024 * 1024

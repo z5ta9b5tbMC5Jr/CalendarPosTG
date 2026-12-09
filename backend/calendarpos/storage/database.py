@@ -124,6 +124,45 @@ MIGRATIONS: list[str] = [
     ALTER TABLE media ADD COLUMN draft_id INTEGER REFERENCES drafts(id) ON DELETE SET NULL;
     CREATE INDEX idx_media_draft ON media(draft_id);
     """,
+    # v3 — horário por destino: cada destino tem o próprio envio e a própria exclusão.
+    # Os posts existentes herdam o horário do post (comportamento idêntico ao de antes).
+    """
+    ALTER TABLE post_targets ADD COLUMN send_at TEXT;
+    ALTER TABLE post_targets ADD COLUMN delete_at TEXT;
+    UPDATE post_targets SET
+        send_at   = (SELECT p.send_at   FROM posts p WHERE p.id = post_targets.post_id),
+        delete_at = (SELECT p.delete_at FROM posts p WHERE p.id = post_targets.post_id);
+    CREATE INDEX idx_targets_due ON post_targets(status, send_at);
+    CREATE INDEX idx_targets_delete ON post_targets(status, delete_at);
+    """,
+    # v4 — pastas locais de canais/grupos (só organização no app; nada muda na conta do Telegram).
+    # folder_chats guarda só o id do chat (sem FK): as pastas sobrevivem a sair/entrar na conta.
+    """
+    CREATE TABLE folders (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT NOT NULL,
+        color       TEXT NOT NULL DEFAULT 'violet',
+        emoji       TEXT,
+        position    INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    );
+    CREATE TABLE folder_chats (
+        folder_id   INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+        chat_id     INTEGER NOT NULL,
+        position    INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (folder_id, chat_id)
+    );
+    CREATE INDEX idx_folder_chats_chat ON folder_chats(chat_id);
+    """,
+    # v5 — grupos com tópicos (fóruns): tópico padrão por grupo e tópico de cada destino do post
+    """
+    ALTER TABLE chats ADD COLUMN forum INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE chats ADD COLUMN default_topic_id INTEGER;
+    ALTER TABLE chats ADD COLUMN default_topic_title TEXT;
+    ALTER TABLE post_targets ADD COLUMN topic_id INTEGER;
+    ALTER TABLE post_targets ADD COLUMN topic_title TEXT;
+    """,
 ]
 
 

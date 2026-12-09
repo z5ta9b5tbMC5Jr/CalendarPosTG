@@ -23,6 +23,7 @@ import { SettingsPage } from '@/pages/SettingsPage'
 import { Splash } from '@/pages/Splash'
 import { useApp, type Page } from '@/store/app'
 import { useChats } from '@/store/chats'
+import { useFolders } from '@/store/folders'
 import { useDrafts } from '@/store/drafts'
 import { useUpdate } from '@/store/update'
 import { UpdatePrompt } from '@/components/settings/UpdatePrompt'
@@ -53,6 +54,7 @@ function Shell() {
     void loadPosts().catch(() => undefined)
     void useDrafts.getState().load().catch(() => undefined)
     void loadChats().catch(() => undefined)
+    void useFolders.getState().load().catch(() => undefined)
   }, [loadPosts, loadChats])
 
   useEffect(() => {

@@ -26,12 +26,14 @@ from .scheduler.engine import Scheduler
 from .security.vault import Vault, VaultError
 from .services.activity import ActivityService
 from .services.drafts import DraftService
+from .services.folders import FolderService
 from .services.posts import PostService
 from .storage.database import Database, DatabaseTooNewError
 from .storage.repositories import (
     ActivityRepo,
     ChatsRepo,
     DraftsRepo,
+    FoldersRepo,
     MediaRepo,
     PostsRepo,
     SecretsRepo,
@@ -56,6 +58,7 @@ class Context:
         self.posts = PostsRepo(self.db, self.media_repo)
         self.activity_repo = ActivityRepo(self.db)
         self.drafts = DraftsRepo(self.db, self.media_repo)
+        self.folders = FoldersRepo(self.db)
 
         self.activity = ActivityService(self.activity_repo, self.settings, emit)
         self.media = MediaService(self.media_repo, paths)
@@ -74,6 +77,7 @@ class Context:
             lambda: bool((self.telegram.user or {}).get("premium")),
         )
         self.draft_service = DraftService(self.drafts, self.media_repo, self.media)
+        self.folder_service = FolderService(self.folders)
 
     async def refresh_chats_safely(self) -> None:
         try:

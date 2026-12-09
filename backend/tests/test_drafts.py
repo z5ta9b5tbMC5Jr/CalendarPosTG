@@ -85,6 +85,16 @@ def test_draft_becomes_post_and_keeps_media(env):
     assert env["repo"].get(m["id"]) is not None
 
 
+def test_draft_keeps_per_target_times(env):
+    timing = {"chatId": -1001, "sendAt": "2030-01-01T10:00:00Z", "deleteMode": "at", "deleteAt": "2030-01-02T10:00:00Z"}
+    d = env["drafts"].save({"source": "x", "targets": [-1001], "schedule": {"perTarget": True, "targets": [timing]}})
+    again = env["drafts"].get(d["id"])
+    assert again["schedule"]["perTarget"] is True
+    assert again["schedule"]["targets"] == [timing]
+    with pytest.raises(RpcError):
+        env["drafts"].save({"source": "", "schedule": {"targets": [{"chatId": 1, "deleteMode": "talvez"}]}})
+
+
 def test_invalid_schedule_rejected(env):
     with pytest.raises(RpcError):
         env["drafts"].save({"source": "", "schedule": {"mode": "ontem"}})
