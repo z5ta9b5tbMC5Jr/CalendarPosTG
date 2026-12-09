@@ -1,0 +1,73 @@
+# CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
+#
+# Empacotamento e publicação. Antes de `npm run dist`, gere o executável do backend:
+#   cd ../backend && python scripts/build_backend.py   (PyInstaller -> backend/dist/calendarpos-backend)
+#
+# ⚠️ NUNCA altere `appId` nem `productName` depois da primeira release: eles identificam a
+#    instalação para o atualizador e o instalador. (A pasta de dados é fixada no código em
+#    %APPDATA%/CalendarPosTG, então os dados do usuário nunca se perdem.)
+appId: io.github.calendarpostg
+productName: CalendarPosTG
+copyright: "Copyright © 2026 Bypass-dev — Desenvolvido por: Bypass-dev — Licença MIT"
+directories:
+  output: release/${version}
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+asar: true
+extraResources:
+  - from: ../backend/dist/calendarpos-backend
+    to: backend
+    filter: ['**/*']
+  - from: resources/icon.png
+    to: icon.png
+  - from: ../LICENSE
+    to: LICENSE.txt
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
+# Atualizações automáticas: o app consulta as Releases deste repositório.
+# O CI publica como RASCUNHO; os usuários só recebem depois que você clicar em "Publish release".
+publish:
+  provider: github
+  owner: z5ta9b5tbMC5Jr
+  repo: CalendarPosTG
+  releaseType: draft
+
+win:
+  icon: resources/icon.ico
+  legalTrademarks: "Desenvolvido por: Bypass-dev"
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  artifactName: ${productName}-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false                 # instala por usuário: atualiza sem pedir administrador
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: CalendarPosTG
+  license: ../LICENSE
+  deleteAppDataOnUninstall: false   # desinstalar/atualizar NUNCA apaga conta, posts e rascunhos
+  differentialPackage: true         # atualizações baixam só o que mudou
+mac:
+  artifactName: ${productName}-${version}.${ext}
+  icon: resources/icon.png
+  category: public.app-category.productivity
+  hardenedRuntime: true
+  # O atualizador do macOS exige app assinado: o alvo zip é o que ele baixa
+  target: [dmg, zip]
+linux:
+  artifactName: ${productName}-${version}.${ext}
+  icon: resources/icon.png
+  category: Utility
+  maintainer: Bypass-dev
+  synopsis: "Agendador de posts para o Telegram — Desenvolvido por: Bypass-dev"
+  target: [AppImage, deb]

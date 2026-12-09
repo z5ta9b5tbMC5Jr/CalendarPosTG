@@ -1,0 +1,5 @@
+# CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
+# Dependências de runtime (versões fixadas — atualize via Dependabot / pip-audit)
+telethon==1.46.0
+cryptography==51.0.1
+pillow==13.0.0

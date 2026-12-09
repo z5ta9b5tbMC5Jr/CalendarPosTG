@@ -1,0 +1,63 @@
+# CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
+#
+# Gera os instaladores e publica uma Release em RASCUNHO ao enviar uma tag vX.Y.Z.
+# Revise a Release no GitHub e clique em "Publish release": só então os apps instalados
+# recebem a atualização automaticamente.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write   # necessário para criar a Release e anexar os arquivos
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Conferir versão e créditos
+        run: node desktop/scripts/check-release.cjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Testes do backend
+        working-directory: backend
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+
+      - name: Empacotar backend (PyInstaller)
+        working-directory: backend
+        run: python scripts/build_backend.py
+
+      - name: Instalar dependências do desktop
+        working-directory: desktop
+        run: npm ci
+
+      - name: Gerar instaladores e publicar na Release (rascunho)
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Assinatura de código (opcional): configure estes segredos quando tiver certificados
+          # CSC_LINK: ${{ secrets.CSC_LINK }}
+          # CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: npm run build && npx electron-builder --config electron-builder.yml --publish always

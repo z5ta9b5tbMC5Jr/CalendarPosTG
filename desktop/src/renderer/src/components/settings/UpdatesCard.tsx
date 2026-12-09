@@ -1,0 +1,160 @@
+/*!
+ * CalendarPosTG — Desenvolvido por: Bypass-dev
+ * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
+ */
+
+/** Cartão "Atualizações" nas Configurações. Desenvolvido por: Bypass-dev */
+import clsx from 'clsx'
+import { motion } from 'motion/react'
+import { AlertTriangle, ArrowDownToLine, CheckCircle2, DownloadCloud, ExternalLink, Info, RefreshCw, Rocket, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { RELEASES_URL } from '@shared/meta'
+import type { Settings } from '@shared/types'
+import { Button } from '@/components/ui/Button'
+import { Switch } from '@/components/ui/Controls'
+import { Section } from '@/components/ui/Misc'
+import { Spinner } from '@/components/ui/Spinner'
+import { relative } from '@/lib/format'
+import { confirm } from '@/store/confirm'
+import { useUpdate } from '@/store/update'
+
+export function UpdatesCard({ settings, set }: { settings: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void }) {
+  const status = useUpdate((s) => s.status)
+  const { check, download, install } = useUpdate.getState()
+  const [showNotes, setShowNotes] = useState(false)
+
+  const openReleases = (): void => void window.calendarpos.app.openExternal(RELEASES_URL)
+
+  const askInstall = async (): Promise<void> => {
+    const ok = await confirm({
+      title: `Atualizar para a versão ${status?.version}?`,
+      description: 'O CalendarPosTG vai fechar, instalar a nova versão e abrir de novo sozinho em alguns segundos.',
+      summary: (
+        <ul className="update-guarantees">
+          <li>
+            <ShieldCheck size={15} /> Sua conta continua conectada.
+          </li>
+          <li>
+            <ShieldCheck size={15} /> Posts agendados, rascunhos, histórico e configurações ficam intactos.
+          </li>
+          <li>
+            <ShieldCheck size={15} /> Se houver um envio em andamento, ele termina antes de fechar.
+          </li>
+          <li>
+            <ShieldCheck size={15} /> Um backup do banco é feito automaticamente antes de qualquer mudança.
+          </li>
+        </ul>
+      ),
+      confirmLabel: 'Reiniciar e atualizar',
+      icon: <Rocket size={22} />,
+      level: 'single'
+    })
+    if (ok) await install()
+  }
+
+  const state = status?.state ?? 'idle'
+
+  return (
+    <Section title={<><DownloadCloud size={16} /> Atualizações</>} description="Novas versões chegam pelas Releases oficiais no GitHub.">
+      <div className="setting-row">
+        <span>
+          Versão instalada
+          <small className="subtle">
+            v{status?.currentVersion ?? '—'}
+            {status?.checkedAt && ` · verificado ${relative(status.checkedAt)}`}
+          </small>
+        </span>
+        {(state === 'idle' || state === 'not-available' || state === 'error') && (
+          <Button size="sm" icon={<RefreshCw size={14} />} onClick={() => void check()}>
+            Verificar agora
+          </Button>
+        )}
+      </div>
+
+      {state === 'unsupported' && (
+        <div className="update-box">
+          <Info size={18} />
+          <div className="grow">
+            {status?.reason}
+            <button className="link-btn" onClick={openReleases}>
+              Ver Releases <ExternalLink size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state === 'checking' && (
+        <div className="update-box">
+          <Spinner size={16} />
+          <div className="grow">Procurando atualizações…</div>
+        </div>
+      )}
+
+      {state === 'not-available' && (
+        <div className="update-box is-ok">
+          <CheckCircle2 size={18} />
+          <div className="grow">Você já está na versão mais recente.</div>
+        </div>
+      )}
+
+      {state === 'error' && (
+        <div className="update-box is-warn">
+          <AlertTriangle size={18} />
+          <div className="grow">{status?.error}</div>
+        </div>
+      )}
+
+      {(state === 'available' || state === 'downloading' || state === 'downloaded' || state === 'installing') && (
+        <div className={clsx('update-box is-accent', state === 'downloaded' && 'is-ok')}>
+          {state === 'downloaded' ? <CheckCircle2 size={18} /> : <ArrowDownToLine size={18} />}
+          <div className="grow col" style={{ gap: 8 }}>
+            <div>
+              <b>Versão {status?.version}</b>{' '}
+              {state === 'available' && 'disponível'}
+              {state === 'downloading' && `baixando… ${status?.percent ?? 0}%`}
+              {state === 'downloaded' && 'pronta para instalar'}
+              {state === 'installing' && '— finalizando envios em andamento e reiniciando…'}
+            </div>
+            {state === 'downloading' && (
+              <div className="progress">
+                <motion.div className="progress__bar" animate={{ width: `${status?.percent ?? 0}%` }} transition={{ ease: 'easeOut' }} />
+              </div>
+            )}
+            {status?.releaseNotes && (
+              <>
+                <button className="link-btn" onClick={() => setShowNotes((v) => !v)}>
+                  {showNotes ? 'Ocultar novidades' : 'Ver novidades desta versão'}
+                </button>
+                {showNotes && <pre className="update-notes">{status.releaseNotes}</pre>}
+              </>
+            )}
+            <div className="row" style={{ gap: 8 }}>
+              {state === 'available' && (
+                <Button size="sm" variant="primary" icon={<ArrowDownToLine size={14} />} onClick={() => void download()}>
+                  Baixar agora
+                </Button>
+              )}
+              {state === 'downloaded' && (
+                <Button size="sm" variant="primary" icon={<Rocket size={14} />} onClick={() => void askInstall()}>
+                  Reiniciar e atualizar
+                </Button>
+              )}
+              {state === 'installing' && <Spinner size={16} />}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Switch
+        checked={settings.autoUpdate}
+        onChange={(v) => set('autoUpdate', v)}
+        label="Baixar atualizações automaticamente"
+        description="A instalação só acontece quando você escolher ou ao fechar o app — nunca no meio do uso"
+      />
+
+      <p className="update-safety">
+        <ShieldCheck size={14} /> Atualizar não mexe nos seus dados: conta, posts agendados e rascunhos ficam guardados fora da pasta do programa.
+      </p>
+    </Section>
+  )
+}

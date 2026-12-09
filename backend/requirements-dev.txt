@@ -1,0 +1,6 @@
+# CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
+-r requirements.txt
+pytest>=8
+ruff>=0.8
+pip-audit>=2.7
+pyinstaller>=6.10

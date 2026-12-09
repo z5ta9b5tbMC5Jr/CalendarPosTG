@@ -1,0 +1,202 @@
+/*!
+ * CalendarPosTG — Desenvolvido por: Bypass-dev
+ * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
+ */
+
+/**
+ * Atualizações automáticas a partir das Releases do GitHub (electron-updater).
+ *
+ * Desenvolvido por: Bypass-dev
+ *
+ * Garantias para os dados do usuário:
+ * - Os dados ficam em `userData` (fora da pasta de instalação): o instalador nunca os toca.
+ * - Antes de instalar, o agendador termina o envio em andamento e pausa novos envios
+ *   (`system.prepareUpdate`); depois o backend é encerrado com calma, e só então o
+ *   instalador roda. Assim nenhum post fica "interrompido" e nenhum arquivo fica preso.
+ * - O banco é migrado na próxima abertura, com backup automático antes (backend).
+ * - Integridade: o electron-updater confere o SHA-512 do instalador baixado contra o
+ *   `latest.yml` publicado na Release (HTTPS). Pré-lançamentos e downgrades são ignorados.
+ * - Nada reinicia sozinho no meio do uso: o usuário escolhe "Reiniciar e atualizar",
+ *   ou a atualização é aplicada quando o app for encerrado.
+ */
+import { app } from 'electron'
+import electronUpdater, { type ProgressInfo, type UpdateInfo } from 'electron-updater'
+import type { UpdateStatus } from '@shared/types'
+import type { BackendProcess } from './backend/BackendProcess'
+
+const { autoUpdater } = electronUpdater
+
+const FIRST_CHECK_DELAY = 20_000
+const CHECK_INTERVAL = 6 * 60 * 60 * 1000 // 6 horas
+
+export interface UpdaterDeps {
+  backend: BackendProcess
+  /** Configuração "Baixar atualizações automaticamente" */
+  autoDownload: () => boolean
+  onStatus: (status: UpdateStatus) => void
+  notify: (title: string, body: string) => void
+  /** Chamado logo antes de fechar para instalar (desliga o "fechar para a bandeja") */
+  beforeInstall: () => void
+}
+
+function unsupportedReason(): string | null {
+  if (!app.isPackaged) return 'As atualizações automáticas funcionam apenas no app instalado (não no modo de desenvolvimento).'
+  if (process.env.PORTABLE_EXECUTABLE_DIR) return 'A versão portátil não se atualiza sozinha: baixe a nova versão nas Releases.'
+  if (process.platform === 'linux' && !process.env.APPIMAGE) {
+    return 'Nesta instalação (.deb), atualize baixando o novo pacote nas Releases.'
+  }
+  return null
+}
+
+function notesToText(notes: UpdateInfo['releaseNotes']): string | null {
+  if (!notes) return null
+  const raw = typeof notes === 'string' ? notes : notes.map((n) => n.note ?? '').join('\n\n')
+  // As notas chegam em HTML; a interface mostra apenas texto (nunca HTML de fora)
+  const text = raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|li|h\d)>/gi, '\n')
+    .replace(/<li>/gi, '• ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return text.slice(0, 4000) || null
+}
+
+export class Updater {
+  private status: UpdateStatus
+  private timer: ReturnType<typeof setInterval> | null = null
+
+  constructor(private readonly deps: UpdaterDeps) {
+    const reason = unsupportedReason()
+    this.status = {
+      state: reason ? 'unsupported' : 'idle',
+      currentVersion: app.getVersion(),
+      version: null,
+      releaseNotes: null,
+      releaseDate: null,
+      percent: null,
+      error: null,
+      checkedAt: null,
+      reason
+    }
+  }
+
+  get current(): UpdateStatus {
+    return this.status
+  }
+
+  private set(patch: Partial<UpdateStatus>): void {
+    this.status = { ...this.status, ...patch }
+    this.deps.onStatus(this.status)
+  }
+
+  start(): void {
+    if (this.status.state === 'unsupported') return
+
+    autoUpdater.autoDownload = false // o download respeita a configuração do usuário
+    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.allowPrerelease = false
+    autoUpdater.allowDowngrade = false
+    autoUpdater.logger = {
+      info: (m: unknown) => console.log('[updater]', m),
+      warn: (m: unknown) => console.warn('[updater]', m),
+      error: (m: unknown) => console.error('[updater]', m),
+      debug: () => undefined
+    }
+
+    autoUpdater.on('checking-for-update', () => this.set({ state: 'checking', error: null }))
+    autoUpdater.on('update-not-available', () =>
+      this.set({ state: 'not-available', checkedAt: new Date().toISOString(), version: null })
+    )
+    autoUpdater.on('update-available', (info: UpdateInfo) => {
+      this.set({
+        state: 'available',
+        checkedAt: new Date().toISOString(),
+        version: info.version,
+        releaseNotes: notesToText(info.releaseNotes),
+        releaseDate: info.releaseDate ?? null
+      })
+      if (this.deps.autoDownload()) void this.download()
+    })
+    autoUpdater.on('download-progress', (p: ProgressInfo) =>
+      this.set({ state: 'downloading', percent: Math.round(p.percent) })
+    )
+    autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
+      this.set({ state: 'downloaded', percent: 100, version: info.version })
+      this.deps.notify(
+        `Atualização ${info.version} pronta`,
+        'Será instalada ao reiniciar o CalendarPosTG. Seus posts, rascunhos e sua conta continuam intactos.'
+      )
+    })
+    autoUpdater.on('error', (err: Error) => {
+      console.error('[updater] erro:', err)
+      // Volta a "baixada" se o erro ocorreu depois do download; senão, mostra a falha
+      if (this.status.state === 'installing') return
+      this.set({ state: 'error', error: friendlyError(err) })
+    })
+
+    setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
+    this.timer = setInterval(() => void this.check(), CHECK_INTERVAL)
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
+  }
+
+  async check(): Promise<UpdateStatus> {
+    const busy = ['checking', 'downloading', 'downloaded', 'installing', 'unsupported']
+    if (busy.includes(this.status.state)) return this.status
+    try {
+      await autoUpdater.checkForUpdates()
+    } catch (err) {
+      this.set({ state: 'error', error: friendlyError(err) })
+    }
+    return this.status
+  }
+
+  async download(): Promise<UpdateStatus> {
+    if (this.status.state !== 'available' && this.status.state !== 'error') return this.status
+    if (!this.status.version) return this.check()
+    this.set({ state: 'downloading', percent: 0, error: null })
+    try {
+      await autoUpdater.downloadUpdate()
+    } catch (err) {
+      this.set({ state: 'error', error: friendlyError(err) })
+    }
+    return this.status
+  }
+
+  /** Encerra tudo com segurança e instala. Nunca interrompe um envio em andamento. */
+  async install(): Promise<UpdateStatus> {
+    if (this.status.state !== 'downloaded') return this.status
+    this.set({ state: 'installing' })
+    try {
+      // 1) Termina o envio em andamento (até 2 min) e pausa o agendador
+      await this.deps.backend.request('system.prepareUpdate', { timeout: 120 }, 135_000)
+    } catch {
+      /* backend indisponível: segue (não há envio a proteger) */
+    }
+    // 2) Encerra o backend com calma (libera o executável e o banco para o instalador)
+    await this.deps.backend.stop()
+    // 3) Fecha o app e roda o instalador; reabre o app ao final
+    this.deps.beforeInstall()
+    setImmediate(() => autoUpdater.quitAndInstall(false, true))
+    return this.status
+  }
+}
+
+function friendlyError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err)
+  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|net::/i.test(msg)) {
+    return 'Sem conexão com o GitHub. Tentaremos de novo mais tarde.'
+  }
+  if (/404|Cannot find latest/i.test(msg)) return 'Nenhuma versão publicada encontrada ainda.'
+  if (/sha512|checksum/i.test(msg)) return 'O arquivo baixado não passou na verificação de integridade e foi descartado.'
+  if (/rate limit|403/i.test(msg)) return 'Limite de consultas ao GitHub atingido. Tentaremos de novo mais tarde.'
+  return 'Não foi possível verificar ou baixar a atualização agora.'
+}

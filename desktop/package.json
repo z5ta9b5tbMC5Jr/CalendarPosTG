@@ -1,0 +1,54 @@
+{
+  "name": "calendarpostg",
+  "productName": "CalendarPosTG",
+  "version": "0.1.0",
+  "description": "Agende postagens nos seus canais e grupos do Telegram usando sua própria conta. Desenvolvido por: Bypass-dev.",
+  "main": "./out/main/index.js",
+  "license": "MIT",
+  "private": true,
+  "author": {
+    "name": "Bypass-dev",
+    "url": "https://github.com/z5ta9b5tbMC5Jr"
+  },
+  "homepage": "https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG.git"
+  },
+  "bugs": {
+    "url": "https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG/issues"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "dev:ui": "vite --config vite.ui.config.mts",
+    "build": "npm run typecheck && electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dist": "npm run build && electron-builder --config electron-builder.yml",
+    "dist:dir": "npm run build && electron-builder --config electron-builder.yml --dir",
+    "audit": "npm audit --omit=dev",
+    "release:check": "node scripts/check-release.cjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "zustand": "^5.1.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

@@ -1,0 +1,83 @@
+/*!
+ * CalendarPosTG — Desenvolvido por: Bypass-dev
+ * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
+ */
+
+import clsx from 'clsx'
+import { AnimatePresence, motion } from 'motion/react'
+import { Moon, Rocket, Sun, Wifi, WifiOff } from 'lucide-react'
+import { useApp } from '@/store/app'
+import { useUpdate } from '@/store/update'
+
+const PAGE_TITLES: Record<string, string> = {
+  dashboard: 'Início',
+  composer: 'Compositor',
+  queue: 'Postagens',
+  calendar: 'Calendário',
+  channels: 'Canais e grupos',
+  activity: 'Atividade',
+  settings: 'Configurações'
+}
+
+export function TitleBar() {
+  const page = useApp((s) => s.page)
+  const tg = useApp((s) => s.telegram?.state)
+  const theme = useApp((s) => s.settings?.theme)
+  const updateSettings = useApp((s) => s.updateSettings)
+  const isDark = document.documentElement.dataset.theme === 'dark'
+  const update = useUpdate((s) => s.status)
+  const navigate = useApp((s) => s.navigate)
+
+  const conn =
+    tg === 'ready'
+      ? { label: 'Agendador ativo', cls: 'is-online', icon: <Wifi size={13} /> }
+      : tg === 'connecting'
+        ? { label: 'Conectando…', cls: 'is-connecting', icon: <Wifi size={13} /> }
+        : { label: 'Telegram offline', cls: 'is-offline', icon: <WifiOff size={13} /> }
+
+  return (
+    <header className="titlebar drag">
+      <AnimatePresence mode="wait">
+        <motion.span
+          key={page}
+          className="titlebar__title"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.15 }}
+        >
+          {PAGE_TITLES[page]}
+        </motion.span>
+      </AnimatePresence>
+      <div className="grow" />
+      <AnimatePresence>
+        {update?.state === 'downloaded' && (
+          <motion.button
+            className="update-pill no-drag"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            onClick={() => navigate('settings')}
+            title="Uma nova versão foi baixada. Clique para instalar."
+          >
+            <Rocket size={13} /> Atualização {update.version} pronta
+          </motion.button>
+        )}
+      </AnimatePresence>
+      <div className={clsx('conn-pill no-drag', conn.cls)} title={conn.label}>
+        <span className="conn-pill__dot" />
+        {conn.icon}
+        {conn.label}
+      </div>
+      <button
+        className="icon-btn icon-btn--sm icon-btn--ghost no-drag"
+        title="Alternar tema"
+        onClick={() => void updateSettings({ theme: isDark ? 'light' : 'dark' })}
+        data-theme-setting={theme}
+      >
+        {isDark ? <Sun size={16} /> : <Moon size={16} />}
+      </button>
+      <div className="titlebar__controls-space" />
+    </header>
+  )
+}

@@ -1,0 +1,37 @@
+# CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
+# Dependências / ambientes
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Builds
+.shots/
+desktop/out/
+desktop/release/
+backend/build/
+backend/dist/
+*.spec
+
+# Dados locais e segredos — NUNCA versionar
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+master.key
+*.session
+.env
+.env.*
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

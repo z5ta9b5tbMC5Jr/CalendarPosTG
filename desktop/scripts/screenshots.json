@@ -1,0 +1,195 @@
+[
+ {
+  "name": "onboarding-welcome",
+  "query": "onboarding=1",
+  "steps": []
+ },
+ {
+  "name": "onboarding-api",
+  "query": "onboarding=1",
+  "steps": [
+   {
+    "js": "__click('button','Começar')",
+    "wait": 900
+   },
+   {
+    "js": "__type('input','1234567',0)"
+   },
+   {
+    "js": "__type('input','0123456789abcdef0123456789abcdef',1)"
+   }
+  ]
+ },
+ {
+  "name": "onboarding-phone",
+  "query": "onboarding=1",
+  "steps": [
+   {
+    "js": "__click('button','Começar')",
+    "wait": 900
+   },
+   {
+    "js": "__type('input','1234567',0)"
+   },
+   {
+    "js": "__type('input','0123456789abcdef0123456789abcdef',1)"
+   },
+   {
+    "js": "__click('button','Continuar')",
+    "wait": 1200
+   },
+   {
+    "js": "__type('input','+55 11 91234-5678',0)"
+   }
+  ]
+ },
+ {
+  "name": "onboarding-code",
+  "query": "onboarding=1",
+  "steps": [
+   {
+    "js": "__click('button','Começar')",
+    "wait": 900
+   },
+   {
+    "js": "__type('input','1234567',0)"
+   },
+   {
+    "js": "__type('input','0123456789abcdef0123456789abcdef',1)"
+   },
+   {
+    "js": "__click('button','Continuar')",
+    "wait": 1200
+   },
+   {
+    "js": "__type('input','+55 11 91234-5678',0)"
+   },
+   {
+    "js": "__click('button','Enviar código')",
+    "wait": 1400
+   }
+  ]
+ },
+ {
+  "name": "dashboard",
+  "query": "page=dashboard",
+  "steps": []
+ },
+ {
+  "name": "composer",
+  "query": "page=composer&draft=4",
+  "steps": [],
+  "height": 900
+ },
+ {
+  "name": "composer-schedule",
+  "query": "page=composer&draft=4",
+  "steps": [
+   {
+    "js": "document.querySelector('.schedule__block').scrollIntoView({block:'center'})",
+    "wait": 900
+   }
+  ],
+  "height": 900
+ },
+ {
+  "name": "confirm-review",
+  "query": "page=composer&draft=4",
+  "steps": [
+   {
+    "js": "__click('button','Agendar post')",
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "confirm-checklist",
+  "query": "page=composer&draft=4",
+  "steps": [
+   {
+    "js": "__click('button','Agendar post')",
+    "wait": 1200
+   },
+   {
+    "js": "__click('button','Continuar')",
+    "wait": 800
+   },
+   {
+    "js": "document.querySelectorAll('.confirm__checks .checkbox__box')[0].click()",
+    "wait": 300
+   },
+   {
+    "js": "document.querySelectorAll('.confirm__checks .checkbox__box')[1].click()",
+    "wait": 600
+   }
+  ]
+ },
+ {
+  "name": "confirm-hold",
+  "query": "page=composer&draft=4",
+  "steps": [
+   {
+    "js": "__click('button','Agendar post')",
+    "wait": 1200
+   },
+   {
+    "js": "__click('button','Continuar')",
+    "wait": 800
+   },
+   {
+    "js": "document.querySelectorAll('.confirm__checks .checkbox__box').forEach(b=>b.click())",
+    "wait": 500
+   },
+   {
+    "js": "__click('button','Continuar')",
+    "wait": 900
+   }
+  ]
+ },
+ {
+  "name": "queue",
+  "query": "page=queue",
+  "steps": []
+ },
+ {
+  "name": "drafts",
+  "query": "page=queue",
+  "steps": [
+   {
+    "js": "__click('button','Rascunhos')",
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "calendar",
+  "query": "page=calendar",
+  "steps": []
+ },
+ {
+  "name": "channels",
+  "query": "page=channels",
+  "steps": []
+ },
+ {
+  "name": "activity",
+  "query": "page=activity",
+  "steps": []
+ },
+ {
+  "name": "settings",
+  "query": "page=settings",
+  "steps": []
+ },
+ {
+  "name": "dashboard-light",
+  "query": "page=dashboard&theme=light",
+  "steps": []
+ },
+ {
+  "name": "composer-light",
+  "query": "page=composer&draft=4&theme=light",
+  "steps": [],
+  "height": 900
+ }
+]
