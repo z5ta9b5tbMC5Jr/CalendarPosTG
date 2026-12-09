@@ -13,7 +13,7 @@ Guia para quem mantém o projeto. Os apps instalados consultam as **Releases** d
 |---|---|
 | Qualquer mudança de código (última Release `v0.1.4`) | `v0.1.5` (patch +1) |
 | `desktop/package.json` com versão maior, p.ex. `python scripts/set_version.py 0.2.0` | `v0.2.0` |
-| Só documentação (`*.md`, `docs/`) | Nenhuma |
+| Só documentação (`*.md`, `docs/`) ou `.github/` (workflows, Dependabot) | Nenhuma |
 | `[skip release]` na mensagem do commit | Nenhuma |
 
 O workflow [`release.yml`](../.github/workflows/release.yml) faz o seguinte:

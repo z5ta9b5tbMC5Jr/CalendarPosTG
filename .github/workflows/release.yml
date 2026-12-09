@@ -1,6 +1,6 @@
 # CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
 #
-# Gera uma Release a CADA push na main (mudanças só em documentação são ignoradas).
+# Gera uma Release a CADA push na main (mudanças só em documentação ou em .github/ são ignoradas).
 #
 #  1. version  → calcula a próxima versão: incrementa o "patch" da última tag (v0.1.0 → v0.1.1).
 #                Para subir minor/major, coloque a versão desejada no desktop/package.json
@@ -20,8 +20,7 @@ on:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/dependabot.yml'
+      - '.github/**'   # workflows, templates e Dependabot não mudam o app
   workflow_dispatch:
 
 permissions:
