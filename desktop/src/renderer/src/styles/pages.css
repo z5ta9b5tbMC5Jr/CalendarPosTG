@@ -268,3 +268,4 @@
 .sidebar__credit { margin: 8px 0 2px; }
 .splash__credit { position: absolute; bottom: 22px; left: 0; right: 0; }
 .splash { position: relative; }
+.update-prompt__label { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin: 0 0 6px; }

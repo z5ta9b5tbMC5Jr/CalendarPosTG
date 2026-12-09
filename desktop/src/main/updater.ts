@@ -19,8 +19,9 @@
  * - Nada reinicia sozinho no meio do uso: o usuário escolhe "Reiniciar e atualizar",
  *   ou a atualização é aplicada quando o app for encerrado.
  */
-import { app } from 'electron'
+import { app, net } from 'electron'
 import electronUpdater, { type ProgressInfo, type UpdateInfo } from 'electron-updater'
+import { RELEASES_URL, REPO_NAME, REPO_OWNER } from '@shared/meta'
 import type { UpdateStatus } from '@shared/types'
 import type { BackendProcess } from './backend/BackendProcess'
 
@@ -39,13 +40,56 @@ export interface UpdaterDeps {
   beforeInstall: () => void
 }
 
-function unsupportedReason(): string | null {
-  if (!app.isPackaged) return 'As atualizações automáticas funcionam apenas no app instalado (não no modo de desenvolvimento).'
-  if (process.env.PORTABLE_EXECUTABLE_DIR) return 'A versão portátil não se atualiza sozinha: baixe a nova versão nas Releases.'
-  if (process.platform === 'linux' && !process.env.APPIMAGE) {
-    return 'Nesta instalação (.deb), atualize baixando o novo pacote nas Releases.'
-  }
+/** Modo de dev: não consulta nada (a versão do package.json não é uma versão publicada). */
+function devReason(): string | null {
+  return app.isPackaged ? null : 'As atualizações funcionam apenas no app instalado (não no modo de desenvolvimento).'
+}
+
+/**
+ * Instalações que não conseguem se atualizar sozinhas. Nelas o app ainda DETECTA a versão nova
+ * (consultando as Releases do GitHub) e pede ao usuário para baixá-la pelo repositório.
+ */
+function manualReason(): string | null {
+  if (process.env.PORTABLE_EXECUTABLE_DIR) return 'A versão portátil não se atualiza sozinha.'
+  if (process.platform === 'linux' && !process.env.APPIMAGE) return 'Instalações .deb não se atualizam sozinhas.'
+  // O atualizador do macOS exige app assinado pela Apple; enquanto não houver, é manual
+  if (process.platform === 'darwin') return 'No macOS, a nova versão é instalada manualmente.'
   return null
+}
+
+/** Compara versões "1.2.3" (ignora prefixo "v" e sufixos de pré-lançamento). */
+export function isNewer(candidate: string, current: string): boolean {
+  const parse = (v: string): number[] =>
+    v.replace(/^v/i, '').split('-')[0].split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const a = parse(candidate)
+  const b = parse(current)
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return false
+}
+
+interface GithubRelease {
+  tag_name: string
+  html_url: string
+  body: string | null
+  published_at: string | null
+  draft: boolean
+  prerelease: boolean
+}
+
+/** Última Release publicada (consulta só leitura e anônima à API pública do GitHub). */
+async function fetchLatestRelease(): Promise<GithubRelease | null> {
+  const res = await net.fetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CalendarPosTG-Updater' }
+  })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`GitHub respondeu ${res.status}`)
+  const data = (await res.json()) as GithubRelease
+  if (!data || typeof data.tag_name !== 'string' || data.draft || data.prerelease) return null
+  // Só aceita links para o próprio repositório
+  const url = typeof data.html_url === 'string' && data.html_url.startsWith(RELEASES_URL) ? data.html_url : RELEASES_URL
+  return { ...data, html_url: url }
 }
 
 function notesToText(notes: UpdateInfo['releaseNotes']): string | null {
@@ -72,9 +116,10 @@ export class Updater {
   private timer: ReturnType<typeof setInterval> | null = null
 
   constructor(private readonly deps: UpdaterDeps) {
-    const reason = unsupportedReason()
+    const dev = devReason()
+    const manual = dev ? null : manualReason()
     this.status = {
-      state: reason ? 'unsupported' : 'idle',
+      state: dev ? 'unsupported' : 'idle',
       currentVersion: app.getVersion(),
       version: null,
       releaseNotes: null,
@@ -82,7 +127,9 @@ export class Updater {
       percent: null,
       error: null,
       checkedAt: null,
-      reason
+      reason: dev ?? manual,
+      manual: manual !== null,
+      releaseUrl: null
     }
   }
 
@@ -97,6 +144,12 @@ export class Updater {
 
   start(): void {
     if (this.status.state === 'unsupported') return
+    if (!this.status.manual) this.setupAuto()
+    setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
+    this.timer = setInterval(() => void this.check(), CHECK_INTERVAL)
+  }
+
+  private setupAuto(): void {
 
     autoUpdater.autoDownload = false // o download respeita a configuração do usuário
     autoUpdater.autoInstallOnAppQuit = true
@@ -119,9 +172,15 @@ export class Updater {
         checkedAt: new Date().toISOString(),
         version: info.version,
         releaseNotes: notesToText(info.releaseNotes),
-        releaseDate: info.releaseDate ?? null
+        releaseDate: info.releaseDate ?? null,
+        releaseUrl: `${RELEASES_URL}/tag/v${info.version}`
       })
       if (this.deps.autoDownload()) void this.download()
+      else
+        this.deps.notify(
+          `Nova versão ${info.version} disponível`,
+          `Você está usando a versão ${this.status.currentVersion}. Atualize para receber as correções e novidades.`
+        )
     })
     autoUpdater.on('download-progress', (p: ProgressInfo) =>
       this.set({ state: 'downloading', percent: Math.round(p.percent) })
@@ -135,13 +194,47 @@ export class Updater {
     })
     autoUpdater.on('error', (err: Error) => {
       console.error('[updater] erro:', err)
-      // Volta a "baixada" se o erro ocorreu depois do download; senão, mostra a falha
       if (this.status.state === 'installing') return
       this.set({ state: 'error', error: friendlyError(err) })
+      // Mesmo que a atualização automática falhe, ainda avisa se houver versão nova
+      void this.checkManual(true)
     })
+  }
 
-    setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
-    this.timer = setInterval(() => void this.check(), CHECK_INTERVAL)
+  /**
+   * Consulta direta às Releases: usada nas instalações manuais e como reserva quando o
+   * atualizador automático falha. Se houver versão nova, pede para baixar pelo GitHub.
+   */
+  private async checkManual(fallback = false): Promise<void> {
+    if (!fallback) this.set({ state: 'checking', error: null })
+    try {
+      const rel = await fetchLatestRelease()
+      const checkedAt = new Date().toISOString()
+      if (rel && isNewer(rel.tag_name, this.status.currentVersion)) {
+        const version = rel.tag_name.replace(/^v/i, '')
+        const already = this.status.version === version && this.status.state === 'available'
+        this.set({
+          state: 'available',
+          manual: true,
+          checkedAt,
+          version,
+          releaseNotes: rel.body ? notesToText(rel.body) : null,
+          releaseDate: rel.published_at,
+          releaseUrl: rel.html_url,
+          error: null
+        })
+        if (!already) {
+          this.deps.notify(
+            `Nova versão ${version} disponível`,
+            `Você está usando a versão ${this.status.currentVersion}. Baixe a atualização no GitHub.`
+          )
+        }
+      } else if (!fallback) {
+        this.set({ state: 'not-available', checkedAt, version: null, releaseUrl: null })
+      }
+    } catch (err) {
+      if (!fallback) this.set({ state: 'error', error: friendlyError(err) })
+    }
   }
 
   stop(): void {
@@ -151,6 +244,10 @@ export class Updater {
   async check(): Promise<UpdateStatus> {
     const busy = ['checking', 'downloading', 'downloaded', 'installing', 'unsupported']
     if (busy.includes(this.status.state)) return this.status
+    if (this.status.manual) {
+      await this.checkManual()
+      return this.status
+    }
     try {
       await autoUpdater.checkForUpdates()
     } catch (err) {
@@ -160,6 +257,7 @@ export class Updater {
   }
 
   async download(): Promise<UpdateStatus> {
+    if (this.status.manual) return this.status // a interface abre a página da Release
     if (this.status.state !== 'available' && this.status.state !== 'error') return this.status
     if (!this.status.version) return this.check()
     this.set({ state: 'downloading', percent: 0, error: null })
@@ -173,7 +271,7 @@ export class Updater {
 
   /** Encerra tudo com segurança e instala. Nunca interrompe um envio em andamento. */
   async install(): Promise<UpdateStatus> {
-    if (this.status.state !== 'downloaded') return this.status
+    if (this.status.manual || this.status.state !== 'downloaded') return this.status
     this.set({ state: 'installing' })
     try {
       // 1) Termina o envio em andamento (até 2 min) e pausa o agendador

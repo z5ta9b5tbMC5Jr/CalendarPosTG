@@ -7,25 +7,27 @@ Guia para quem mantém o projeto. Os apps instalados consultam as **Releases** d
 
 ## Passo a passo
 
-```bash
-# 1. Defina a versão (atualiza package.json, pyproject.toml e __init__.py de uma vez)
-python scripts/set_version.py 0.2.0
+**Cada push na `main` gera uma Release sozinho.** Não precisa criar tag nem editar versão.
 
-# 2. Confira se a versão e os créditos estão consistentes
-cd desktop && npm run release:check
+| Push com… | Versão gerada |
+|---|---|
+| Qualquer mudança de código (última Release `v0.1.4`) | `v0.1.5` (patch +1) |
+| `desktop/package.json` com versão maior, p.ex. `python scripts/set_version.py 0.2.0` | `v0.2.0` |
+| Só documentação (`*.md`, `docs/`) | Nenhuma |
+| `[skip release]` na mensagem do commit | Nenhuma |
 
-# 3. Faça o commit e crie a tag
-git commit -am "release: v0.2.0"
-git tag v0.2.0
-git push && git push --tags
-```
+O workflow [`release.yml`](../.github/workflows/release.yml) faz o seguinte:
 
-O workflow [`release.yml`](../.github/workflows/release.yml) roda testes, empacota o backend (PyInstaller),
-gera os instaladores de Windows, macOS e Linux e cria uma **Release em rascunho** com os arquivos e os
-`latest*.yml`, que o atualizador usa.
+1. Calcula a versão e cria uma Release em **rascunho**, com as notas geradas a partir dos commits.
+2. Em Windows, macOS e Linux: aplica a versão, roda os testes, empacota o backend (PyInstaller), gera os
+   instaladores e envia tudo, inclusive os `latest*.yml` que o atualizador lê.
+3. Publica a Release se o instalador do Windows foi enviado. Se ele faltar, a Release continua em rascunho para você investigar.
 
-4. No GitHub, abra a Release em rascunho, escreva as **novidades** (aparecem dentro do app) e clique em
-   **Publish release**. Só nesse momento os usuários recebem a atualização.
+Depois de publicada, os apps instalados:
+- **Windows / AppImage:** baixam em segundo plano e pedem **Reiniciar e atualizar**.
+- **macOS / .deb / portátil:** detectam a versão nova pela API do GitHub e pedem para **baixar no GitHub**.
+
+Também é possível rodar manualmente em **Actions → Release → Run workflow**.
 
 ## Regras que protegem os dados dos usuários
 
@@ -36,7 +38,7 @@ gera os instaladores de Windows, macOS e Linux e cria uma **Release em rascunho*
 | Migrações do banco são **só para frente e aditivas** | Acrescente uma nova entrada em `MIGRATIONS` e nunca edite as já publicadas |
 | Não apague nem renomeie colunas e tabelas em uso | Uma versão antiga aberta depois não teria como ler os dados |
 | Mudou o formato de settings? Dê valor padrão | `SETTINGS_SCHEMA` preenche o que faltar com o padrão |
-| Versão sempre **maior** que a anterior (SemVer) | `allowDowngrade` está desligado; versões iguais não são oferecidas |
+| Versão sempre **maior** que a anterior (o CI já garante) | `allowDowngrade` está desligado; versões iguais não são oferecidas |
 | Nada de pré-release no canal estável | `allowPrerelease` está desligado |
 
 ## O que acontece no computador do usuário

@@ -132,7 +132,9 @@ const demoUpdate: UpdateStatus = {
   percent: updateMode === 'downloading' ? 64 : null,
   error: null,
   checkedAt: new Date(Date.now() - 4 * 60_000).toISOString(),
-  reason: null
+  reason: null,
+  manual: qs.get('manual') === '1',
+  releaseUrl: updateMode ? 'https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG/releases' : null
 }
 
 let settings: Settings = {

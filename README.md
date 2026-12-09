@@ -125,6 +125,8 @@ flowchart LR
 - Quando uma versão é baixada, aparece o aviso **🚀 Atualização pronta** na barra superior.
 - A instalação **nunca acontece no meio do uso**: só quando você escolher, ou ao sair do app.
 - Prefere controlar tudo? Desative **Baixar atualizações automaticamente**.
+- Se o app estiver numa versão antiga, ele **avisa ao abrir** e mostra as novidades. Onde a instalação
+  automática não é possível (macOS, `.deb`), o aviso leva direto para a Release no GitHub.
 
 > [!TIP]
 > Os 5 backups mais recentes do banco ficam em `backups/`, dentro da pasta de dados.

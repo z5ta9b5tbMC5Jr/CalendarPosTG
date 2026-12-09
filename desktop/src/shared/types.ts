@@ -227,4 +227,8 @@ export interface UpdateStatus {
   checkedAt: string | null
   /** Por que as atualizações automáticas não estão disponíveis nesta instalação */
   reason: string | null
+  /** true = esta instalação não se atualiza sozinha: o usuário baixa a nova versão no GitHub */
+  manual: boolean
+  /** Página da Release da versão nova (ou da lista de Releases) */
+  releaseUrl: string | null
 }

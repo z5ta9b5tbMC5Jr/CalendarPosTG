@@ -24,6 +24,7 @@ export function UpdatesCard({ settings, set }: { settings: Settings; set: <K ext
   const [showNotes, setShowNotes] = useState(false)
 
   const openReleases = (): void => void window.calendarpos.app.openExternal(RELEASES_URL)
+  const openRelease = (url: string | null): void => void window.calendarpos.app.openExternal(url ?? RELEASES_URL)
 
   const askInstall = async (): Promise<void> => {
     const ok = await confirm({
@@ -129,9 +130,14 @@ export function UpdatesCard({ settings, set }: { settings: Settings; set: <K ext
               </>
             )}
             <div className="row" style={{ gap: 8 }}>
-              {state === 'available' && (
+              {state === 'available' && !status?.manual && (
                 <Button size="sm" variant="primary" icon={<ArrowDownToLine size={14} />} onClick={() => void download()}>
                   Baixar agora
+                </Button>
+              )}
+              {state === 'available' && status?.manual && (
+                <Button size="sm" variant="primary" icon={<ExternalLink size={14} />} onClick={() => openRelease(status.releaseUrl)}>
+                  Baixar no GitHub
                 </Button>
               )}
               {state === 'downloaded' && (
@@ -145,7 +151,10 @@ export function UpdatesCard({ settings, set }: { settings: Settings; set: <K ext
         </div>
       )}
 
+      {status?.manual && state !== 'available' && <p className="update-safety">{status.reason} O app avisa quando houver versão nova.</p>}
+
       <Switch
+        disabled={status?.manual}
         checked={settings.autoUpdate}
         onChange={(v) => set('autoUpdate', v)}
         label="Baixar atualizações automaticamente"

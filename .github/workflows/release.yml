@@ -1,28 +1,87 @@
 # CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
 #
-# Gera os instaladores e publica uma Release em RASCUNHO ao enviar uma tag vX.Y.Z.
-# Revise a Release no GitHub e clique em "Publish release": só então os apps instalados
-# recebem a atualização automaticamente.
+# Gera uma Release a CADA push na main (mudanças só em documentação são ignoradas).
+#
+#  1. version  → calcula a próxima versão: incrementa o "patch" da última tag (v0.1.0 → v0.1.1).
+#                Para subir minor/major, coloque a versão desejada no desktop/package.json
+#                (python scripts/set_version.py 0.2.0): se ela for maior que a última, é usada.
+#  2. build    → testa, empacota o backend e gera os instaladores (Windows, macOS, Linux),
+#                enviando tudo para uma Release em rascunho.
+#  3. publish  → se o Windows (latest.yml) foi enviado, publica a Release. A partir daí os
+#                apps instalados detectam a versão nova e pedem para atualizar.
+#
+# Para enviar um commit SEM gerar Release, inclua [skip release] na mensagem.
 name: Release
 
 on:
   push:
-    tags: ['v*.*.*']
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/dependabot.yml'
+  workflow_dispatch:
 
 permissions:
-  contents: write   # necessário para criar a Release e anexar os arquivos
+  contents: write   # criar a Release, a tag e anexar os instaladores
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release
+  cancel-in-progress: false   # releases saem em fila, nunca em paralelo
 
 jobs:
+  version:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.calc.outputs.version }}
+      tag: ${{ steps.calc.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # precisa das tags
+
+      - name: Calcular a próxima versão
+        id: calc
+        run: |
+          base=$(node -p "require('./desktop/package.json').version")
+          last=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1 | sed 's/^v//')
+          if [ -z "$last" ]; then
+            next="$base"
+          elif [ "$(printf '%s\n%s\n' "$last" "$base" | sort -V | tail -n1)" = "$base" ] && [ "$base" != "$last" ]; then
+            next="$base"
+          else
+            IFS=. read -r major minor patch <<< "$last"
+            next="$major.$minor.$((patch + 1))"
+          fi
+          echo "Última: ${last:-nenhuma} · package.json: $base · Próxima: $next"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "tag=v$next" >> "$GITHUB_OUTPUT"
+
+      - name: Criar Release em rascunho
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.calc.outputs.tag }}
+          VERSION: ${{ steps.calc.outputs.version }}
+        run: |
+          # Remove um rascunho antigo da mesma versão (execução anterior que falhou)
+          if gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null | grep -q true; then
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "CalendarPosTG $VERSION" --generate-notes
+
   build:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,12 +91,14 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
 
-      - name: Conferir versão e créditos
-        run: node desktop/scripts/check-release.cjs
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Aplicar a versão ${{ needs.version.outputs.version }}
+        run: |
+          python scripts/set_version.py "${{ env.VERSION }}"
+          node desktop/scripts/check-release.cjs
 
       - name: Testes do backend
         working-directory: backend
@@ -53,11 +114,33 @@ jobs:
         working-directory: desktop
         run: npm ci
 
-      - name: Gerar instaladores e publicar na Release (rascunho)
+      - name: Gerar instaladores e enviar para a Release
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Assinatura de código (opcional): configure estes segredos quando tiver certificados
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # sem certificado por enquanto (macOS)
+          # Assinatura de código (opcional), quando houver certificados:
           # CSC_LINK: ${{ secrets.CSC_LINK }}
           # CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: npm run build && npx electron-builder --config electron-builder.yml --publish always
+
+  publish:
+    needs: [version, build]
+    if: ${{ always() && needs.version.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar a Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          assets=$(gh release view "$TAG" --json assets -q '.assets[].name')
+          echo "$assets"
+          # Sem o latest.yml do Windows os apps não conseguem se atualizar: mantém como rascunho
+          if ! echo "$assets" | grep -qx 'latest.yml'; then
+            echo "::error::Instalador do Windows ausente; a Release $TAG ficou como rascunho."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --latest
+          echo "Release $TAG publicada: os apps instalados vão pedir para atualizar."

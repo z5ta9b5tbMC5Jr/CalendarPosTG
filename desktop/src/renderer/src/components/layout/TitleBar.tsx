@@ -51,16 +51,16 @@ export function TitleBar() {
       </AnimatePresence>
       <div className="grow" />
       <AnimatePresence>
-        {update?.state === 'downloaded' && (
+        {(update?.state === 'downloaded' || update?.state === 'available') && (
           <motion.button
             className="update-pill no-drag"
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
             onClick={() => navigate('settings')}
-            title="Uma nova versão foi baixada. Clique para instalar."
+            title={update.state === 'downloaded' ? 'Uma nova versão foi baixada. Clique para instalar.' : 'Há uma versão mais nova. Clique para atualizar.'}
           >
-            <Rocket size={13} /> Atualização {update.version} pronta
+            <Rocket size={13} /> {update.state === 'downloaded' ? `Atualização ${update.version} pronta` : `Atualizar para ${update.version}`}
           </motion.button>
         )}
       </AnimatePresence>

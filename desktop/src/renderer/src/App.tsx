@@ -25,6 +25,7 @@ import { useApp, type Page } from '@/store/app'
 import { useChats } from '@/store/chats'
 import { useDrafts } from '@/store/drafts'
 import { useUpdate } from '@/store/update'
+import { UpdatePrompt } from '@/components/settings/UpdatePrompt'
 import { usePosts } from '@/store/posts'
 
 const PAGES: Record<Page, () => ReactElement | null> = {
@@ -67,6 +68,7 @@ function Shell() {
 
   return (
     <div className="shell">
+      <UpdatePrompt />
       <Sidebar />
       <div className="shell__main">
         <TitleBar />
