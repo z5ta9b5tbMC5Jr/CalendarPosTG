@@ -19,6 +19,7 @@ from typing import Any
 from . import CREDITS, __author__, __version__
 from .accounts import MAX_ACCOUNTS, PRIMARY, AccountRegistry
 from .config import Paths
+from .i18n import _, set_language
 from .logging_setup import setup_logging
 from .media.service import MediaService
 from .rpc import handlers
@@ -61,6 +62,8 @@ class Context:
         self.db = Database(paths.database)
         # Preferências do app são uma só para todas as contas (ficam na conta principal)
         self.settings = settings or SettingsRepo(self.db)
+        if settings is None:  # conta principal: as configurações (e o idioma) valem para todas
+            set_language(self.settings.get("language"))
         self.secrets = SecretsRepo(self.db, vault)
         self.chats = ChatsRepo(self.db)
         self.media_repo = MediaRepo(self.db)
@@ -152,7 +155,7 @@ class Application:
     def _label(self, slot: int) -> str:
         ctx = self.contexts.get(slot)
         user = ctx.telegram.user if ctx else None
-        return (user or {}).get("firstName") or f"Conta {slot}"
+        return (user or {}).get("firstName") or _("Conta {slot}", slot=slot)
 
     def _emit_for(self, slot: int) -> Callable[[str, Any], None]:
         def emit(event: str, data: Any = None) -> None:
@@ -176,8 +179,10 @@ class Application:
         except DatabaseTooNewError as exc:
             raise RpcError(
                 "db_too_new",
-                "Seus dados foram criados por uma versão mais nova do CalendarPosTG. "
-                "Instale a versão mais recente para continuar — nada foi alterado.",
+                _(
+                    "Seus dados foram criados por uma versão mais nova do CalendarPosTG. "
+                    "Instale a versão mais recente para continuar — nada foi alterado."
+                ),
                 {"found": exc.found, "supported": exc.supported},
             ) from exc
         table = _HandlerTable(self._emit_for(slot))
@@ -207,7 +212,7 @@ class Application:
             if other != slot and (octx.telegram.user or {}).get("id") == uid:
                 await ctx.telegram.logout()
                 raise RpcError(
-                    "duplicate_account", "Essa conta do Telegram já está conectada no app. Entre com outra conta."
+                    "duplicate_account", _("Essa conta do Telegram já está conectada no app. Entre com outra conta.")
                 )
 
     def _account_info(self, slot: int) -> dict[str, Any]:
@@ -228,13 +233,13 @@ class Application:
 
         async def init(p: dict[str, Any]) -> Any:
             if d.initialized:
-                raise RpcError("already_initialized", "Backend já inicializado.")
+                raise RpcError("already_initialized", _("Backend já inicializado."))
             key_b64 = v.req_str(p, "key", min_len=40, max_len=64)
             try:
                 key = base64.b64decode(key_b64, validate=True)
                 self.vault = Vault(key)
             except (ValueError, VaultError) as exc:
-                raise RpcError("invalid_key", "Chave de criptografia inválida.") from exc
+                raise RpcError("invalid_key", _("Chave de criptografia inválida.")) from exc
 
             self.paths.ensure()
             setup_logging(self.paths.logs)
@@ -253,7 +258,7 @@ class Application:
                 "author": __author__,
             }
 
-        async def ping(_: dict[str, Any]) -> Any:
+        async def ping(_p: dict[str, Any]) -> Any:
             return {"pong": True, "version": __version__}
 
         async def prepare_update(p: dict[str, Any]) -> Any:
@@ -264,25 +269,25 @@ class Application:
                 c.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # grava tudo no arquivo principal
             return {"idle": all(results)}
 
-        async def resume(_: dict[str, Any]) -> Any:
+        async def resume(_p: dict[str, Any]) -> Any:
             for c in self.contexts.values():
                 c.scheduler.resume()
             return True
 
-        async def shutdown(_: dict[str, Any]) -> Any:
+        async def shutdown(_p: dict[str, Any]) -> Any:
             await self.shutdown()
             return True
 
         # ---------------------------------------------------------------- contas
-        async def accounts_list(_: dict[str, Any]) -> Any:
+        async def accounts_list(_p: dict[str, Any]) -> Any:
             assert self.registry is not None
             return {"max": MAX_ACCOUNTS, "accounts": [self._account_info(s) for s in self.registry.slots]}
 
-        async def accounts_add(_: dict[str, Any]) -> Any:
+        async def accounts_add(_p: dict[str, Any]) -> Any:
             assert self.registry is not None
             slot = self.registry.next_slot()
             if slot is None:
-                raise RpcError("limit", f"Limite de {MAX_ACCOUNTS} contas atingido.")
+                raise RpcError("limit", _("Limite de {max} contas atingido.", max=MAX_ACCOUNTS))
             current = self.ctx
             ctx = self._open(slot)
             # Reaproveita o API ID/hash da conta atual (servem para várias contas)
@@ -301,7 +306,7 @@ class Application:
             assert self.registry is not None
             slot = v.req_int(p, "id", min_v=1)
             if slot not in self.registry.slots:
-                raise RpcError("not_found", "Conta não encontrada.")
+                raise RpcError("not_found", _("Conta não encontrada."))
             self.registry.active = slot
             self.registry.save()
             return self._account_info(slot)
@@ -310,10 +315,10 @@ class Application:
             assert self.registry is not None
             slot = v.req_int(p, "id", min_v=1)
             if slot not in self.registry.slots:
-                raise RpcError("not_found", "Conta não encontrada.")
+                raise RpcError("not_found", _("Conta não encontrada."))
             if slot == PRIMARY:
                 raise RpcError(
-                    "primary", "A conta principal não pode ser removida. Use “Desconectar” nas Configurações."
+                    "primary", _("A conta principal não pode ser removida. Use “Desconectar” nas Configurações.")
                 )
             ctx = self.contexts.pop(slot)
             self.tables.pop(slot, None)
@@ -347,7 +352,7 @@ class Application:
             if isinstance(res, Exception):
                 log.error("Falha ao iniciar a conta %s: %s", slot, type(res).__name__)
         if self.registry and isinstance(results[list(self.contexts).index(self.registry.active)], Exception):
-            self.dispatcher.emit("system.error", {"message": "Falha ao iniciar serviços do backend."})
+            self.dispatcher.emit("system.error", {"message": _("Falha ao iniciar serviços do backend.")})
             return
         self.dispatcher.emit("system.ready", {"telegram": self.ctx.telegram.status()})
 

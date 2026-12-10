@@ -18,7 +18,6 @@ import {
   startOfMonth,
   startOfWeek
 } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -27,11 +26,11 @@ import { PostCard } from '@/components/posts/PostCard'
 import { STATUS_META } from '@/components/posts/status'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Card, EmptyState, PageHeader } from '@/components/ui/Misc'
+import { getLang, t } from '@shared/i18n'
+import { dateLocale } from '@/lib/format'
 import { snippet } from '@/lib/markup'
 import { useApp } from '@/store/app'
 import { sortBySendAt, usePosts } from '@/store/posts'
-
-const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 interface DayEvent {
   post: Post
@@ -47,6 +46,16 @@ export function CalendarPage() {
   const [dir, setDir] = useState(0)
 
   const days = useMemo(() => eachDayOfInterval({ start: startOfWeek(month), end: endOfWeek(endOfMonth(month)) }), [month])
+
+  /** Cabeçalho dos dias da semana no idioma atual, na mesma ordem da grade */
+  const weekdays = useMemo(
+    () =>
+      days.slice(0, 7).map((d) => {
+        const w = format(d, 'EEE', { locale: dateLocale() })
+        return w.charAt(0).toUpperCase() + w.slice(1)
+      }),
+    [days]
+  )
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, DayEvent[]>()
@@ -79,8 +88,8 @@ export function CalendarPage() {
     <div className="page calendar-page">
       <PageHeader
         icon={<CalendarDays size={22} />}
-        title="Calendário"
-        subtitle="Visualize publicações e exclusões programadas ao longo do mês."
+        title={t('Calendário')}
+        subtitle={t('Visualize publicações e exclusões programadas ao longo do mês.')}
         actions={
           <div className="row">
             <Button
@@ -91,13 +100,13 @@ export function CalendarPage() {
                 setSelected(startOfDay(new Date()))
               }}
             >
-              Hoje
+              {t('Hoje')}
             </Button>
-            <IconButton label="Mês anterior" variant="soft" onClick={() => shift(-1)}>
+            <IconButton label={t('Mês anterior')} variant="soft" onClick={() => shift(-1)}>
               <ChevronLeft size={18} />
             </IconButton>
-            <span className="calendar-page__month">{format(month, 'MMMM yyyy', { locale: ptBR })}</span>
-            <IconButton label="Próximo mês" variant="soft" onClick={() => shift(1)}>
+            <span className="calendar-page__month">{format(month, 'MMMM yyyy', { locale: dateLocale() })}</span>
+            <IconButton label={t('Próximo mês')} variant="soft" onClick={() => shift(1)}>
               <ChevronRight size={18} />
             </IconButton>
           </div>
@@ -107,7 +116,7 @@ export function CalendarPage() {
       <div className="calendar-layout">
         <Card className="calendar">
           <div className="calendar__weekdays">
-            {WEEKDAYS.map((w) => (
+            {weekdays.map((w) => (
               <span key={w}>{w}</span>
             ))}
           </div>
@@ -147,10 +156,10 @@ export function CalendarPage() {
                         >
                           {e.kind === 'delete' && <Trash2 size={10} />}
                           <b>{format(e.at, 'HH:mm')}</b>
-                          <span className="truncate">{snippet(e.post.source, 40) || 'Imagem'}</span>
+                          <span className="truncate">{snippet(e.post.source, 40) || t('Imagem')}</span>
                         </span>
                       ))}
-                      {evs.length > 3 && <span className="cal-more">+{evs.length - 3} mais</span>}
+                      {evs.length > 3 && <span className="cal-more">{t('+{n} mais', { n: evs.length - 3 })}</span>}
                     </span>
                   </button>
                 )
@@ -162,12 +171,12 @@ export function CalendarPage() {
         <Card className="day-panel">
           <div className="day-panel__head">
             <div>
-              <div className="day-panel__weekday">{format(selected, 'EEEE', { locale: ptBR })}</div>
-              <div className="day-panel__date">{format(selected, "d 'de' MMMM", { locale: ptBR })}</div>
+              <div className="day-panel__weekday">{format(selected, 'EEEE', { locale: dateLocale() })}</div>
+              <div className="day-panel__date">{format(selected, getLang() === 'en' ? 'MMMM d' : "d 'de' MMMM", { locale: dateLocale() })}</div>
             </div>
             {!isBefore(selected, startOfDay(new Date())) && (
               <Button size="sm" variant="primary" icon={<Plus size={15} />} onClick={() => navigate('composer', { composer: { date: selected.toISOString() } })}>
-                Agendar
+                {t('Agendar')}
               </Button>
             )}
           </div>
@@ -177,14 +186,14 @@ export function CalendarPage() {
                 .filter((e) => e.kind === 'delete')
                 .map((e) => (
                   <div key={e.post.id} className="row">
-                    <Trash2 size={13} /> <b>{format(e.at, 'HH:mm')}</b> apaga o post #{e.post.id}
+                    <Trash2 size={13} /> <b>{format(e.at, 'HH:mm')}</b> {t('apaga o post #{id}', { id: e.post.id })}
                   </div>
                 ))}
             </div>
           )}
           <div className="day-panel__list">
             {selectedPosts.length === 0 ? (
-              <EmptyState icon={<CalendarDays size={24} />} title="Dia livre" description="Dê um duplo clique em um dia para agendar rapidamente." />
+              <EmptyState icon={<CalendarDays size={24} />} title={t('Dia livre')} description={t('Dê um duplo clique em um dia para agendar rapidamente.')} />
             ) : (
               selectedPosts.map((p) => <PostCard key={p.id} post={p} compact />)
             )}

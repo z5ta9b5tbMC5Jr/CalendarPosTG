@@ -33,6 +33,7 @@ import { AccountSwitchOverlay } from '@/components/accounts/AccountSwitcher'
 import { useTemplates } from '@/store/templates'
 import { useCustomEmoji } from '@/store/customEmoji'
 import { usePosts } from '@/store/posts'
+import { t } from '@shared/i18n'
 
 const PAGES: Record<Page, () => ReactElement | null> = {
   dashboard: Dashboard,
@@ -85,7 +86,7 @@ function Shell() {
         <AnimatePresence>
           {tgState === 'offline' && (
             <motion.div className="banner banner--warning" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-              <WifiOff size={15} /> Sem conexão com o Telegram. Tentaremos reconectar automaticamente — posts vencidos serão enviados ao reconectar.
+              <WifiOff size={15} /> {t('Sem conexão com o Telegram. Tentaremos reconectar automaticamente — posts vencidos serão enviados ao reconectar.')}
             </motion.div>
           )}
         </AnimatePresence>

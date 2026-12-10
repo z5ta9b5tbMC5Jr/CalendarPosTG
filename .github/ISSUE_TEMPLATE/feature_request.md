@@ -1,11 +1,13 @@
 ---
-name: Sugerir recurso
-about: Ideia para melhorar o CalendarPosTG
+name: Sugerir recurso / Suggest a feature
+about: Ideia para melhorar o CalendarPosTG / An idea to improve CalendarPosTG
 labels: enhancement
 ---
 
-**Problema que resolve**
+<!-- Pode escrever em português ou inglês. / Feel free to write in Portuguese or English. -->
 
-**Solução proposta**
+**Problema que resolve** (Problem it solves)
 
-**Alternativas consideradas**
+**Solução proposta** (Proposed solution)
+
+**Alternativas consideradas** (Alternatives considered)

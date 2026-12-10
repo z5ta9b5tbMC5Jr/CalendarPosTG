@@ -9,6 +9,7 @@ import clsx from 'clsx'
 import { type MouseEvent, useRef, useState } from 'react'
 import { SelectCheck } from './SelectCheck'
 import type { Draft } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { AvatarStack } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Misc'
@@ -55,9 +56,9 @@ export function DraftCard({
 
   const askRemove = async (): Promise<void> => {
     const ok = await confirm({
-      title: 'Apagar rascunho?',
-      description: 'O texto, os destinos e as imagens deste rascunho serão apagados deste computador.',
-      confirmLabel: 'Apagar',
+      title: t('Apagar rascunho?'),
+      description: t('O texto, os destinos e as imagens deste rascunho serão apagados deste computador.'),
+      confirmLabel: t('Apagar'),
       danger: true,
       level: 'single',
       icon: <Trash2 size={22} />
@@ -65,9 +66,9 @@ export function DraftCard({
     if (!ok) return
     try {
       await remove(draft.id)
-      toast.success('Rascunho apagado')
+      toast.success(t('Rascunho apagado'))
     } catch (err) {
-      toast.error('Não foi possível apagar', errorMessage(err))
+      toast.error(t('Não foi possível apagar'), errorMessage(err))
     }
   }
 
@@ -93,16 +94,16 @@ export function DraftCard({
       <div className="post-card__body">
         <div className="post-card__top">
           <Badge tone="neutral" icon={<FilePen size={12} />}>
-            Rascunho
+            {t('Rascunho')}
           </Badge>
-          <span className="post-card__id">editado {relative(draft.updatedAt)}</span>
-          {draft.options.silent && <VolumeX size={13} className="subtle" aria-label="Silencioso" />}
-          {draft.options.pin && <Pin size={13} className="subtle" aria-label="Fixar" />}
+          <span className="post-card__id">{t('editado {when}', { when: relative(draft.updatedAt) })}</span>
+          {draft.options.silent && <VolumeX size={13} className="subtle" aria-label={t('Silencioso')} />}
+          {draft.options.pin && <Pin size={13} className="subtle" aria-label={t('Fixar')} />}
           <div className="grow" />
           <Button size="sm" variant="soft" icon={<PenLine size={14} />} onClick={open}>
-            Continuar
+            {t('Continuar')}
           </Button>
-          <IconButton ref={menuRef} label="Ações" size="sm" onClick={() => setMenuOpen((o) => !o)} active={menuOpen}>
+          <IconButton ref={menuRef} label={t('Ações')} size="sm" onClick={() => setMenuOpen((o) => !o)} active={menuOpen}>
             <MoreHorizontal size={16} />
           </IconButton>
           <Menu
@@ -110,19 +111,19 @@ export function DraftCard({
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
             items={[
-              { label: 'Continuar editando', icon: <PenLine size={15} />, onSelect: open },
+              { label: t('Continuar editando'), icon: <PenLine size={15} />, onSelect: open },
               {
-                label: 'Copiar texto',
+                label: t('Copiar texto'),
                 icon: <Copy size={15} />,
                 disabled: !draft.source,
                 onSelect: () =>
                   void navigator.clipboard.writeText(draft.source).then(
-                    () => toast.success('Texto copiado'),
-                    () => toast.error('Não foi possível copiar')
+                    () => toast.success(t('Texto copiado')),
+                    () => toast.error(t('Não foi possível copiar'))
                   )
               },
               {
-                label: 'Salvar como modelo',
+                label: t('Salvar como modelo'),
                 icon: <Star size={15} />,
                 disabled: !draft.source.trim() && !draft.media.length,
                 onSelect: () =>
@@ -137,13 +138,13 @@ export function DraftCard({
                   })
               },
               'separator',
-              { label: 'Apagar rascunho', icon: <Trash2 size={15} />, danger: true, onSelect: () => void askRemove() }
+              { label: t('Apagar rascunho'), icon: <Trash2 size={15} />, danger: true, onSelect: () => void askRemove() }
             ]}
           />
         </div>
 
         <p className={text ? 'post-card__text' : 'post-card__text subtle'}>
-          {text || (draft.media.length ? 'Somente imagem' : 'Rascunho vazio')}
+          {text || (draft.media.length ? t('Somente imagem') : t('Rascunho vazio'))}
         </p>
         {draft.note && <p className="post-card__note">📝 {draft.note}</p>}
 
@@ -152,27 +153,27 @@ export function DraftCard({
             <>
               <AvatarStack items={targets} size={22} />
               <span className="post-card__targets truncate">
-                {targets.length === 1 ? targets[0].title : `${targets.length} destinos`}
+                {targets.length === 1 ? targets[0].title : tn(targets.length, '{n} destino', '{n} destinos')}
               </span>
             </>
           ) : (
-            <span className="subtle">Sem destino ainda</span>
+            <span className="subtle">{t('Sem destino ainda')}</span>
           )}
           <div className="grow" />
           {plannedSend && (
-            <span className="post-card__time" title={plannedPast ? 'A data planejada já passou' : 'Data planejada'}>
+            <span className="post-card__time" title={plannedPast ? t('A data planejada já passou') : t('Data planejada')}>
               <CalendarClock size={13} />
               {plannedPast ? <s>{friendlyDateTime(plannedSend)}</s> : friendlyDateTime(plannedSend)}
             </span>
           )}
           {draft.schedule.deleteOn && (
-            <span className="post-card__time post-card__time--delete" title="Exclusão automática planejada">
+            <span className="post-card__time post-card__time--delete" title={t('Exclusão automática planejada')}>
               <Timer size={13} />
               {draft.schedule.deleteMode === 'after'
-                ? `apaga após ${draft.schedule.deleteAfterHours}h`
+                ? t('apaga após {hours}h', { hours: draft.schedule.deleteAfterHours })
                 : draft.schedule.deleteAt
                   ? friendlyDateTime(draft.schedule.deleteAt)
-                  : 'apagar'}
+                  : t('apagar')}
             </span>
           )}
         </div>

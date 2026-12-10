@@ -1,5 +1,7 @@
 # Política de segurança
 
+🇧🇷 Português · [🇺🇸 English](SECURITY.en.md)
+
 ## Versões suportadas
 
 Apenas a versão mais recente publicada em *Releases* recebe correções de segurança.

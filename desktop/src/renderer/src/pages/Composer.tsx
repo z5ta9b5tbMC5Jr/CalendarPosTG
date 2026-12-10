@@ -34,6 +34,7 @@ import { confirm } from '@/store/confirm'
 import { useDrafts } from '@/store/drafts'
 import { usePosts } from '@/store/posts'
 import { toast } from '@/store/toasts'
+import { getLang, intlLocale, t, tn } from '@shared/i18n'
 
 const DELETE_PRESETS = [1, 3, 6, 12, 24, 48, 72, 168]
 const AUTOSAVE_MS = 700
@@ -129,8 +130,14 @@ function defaultSendAt(): Date {
 
 function hoursLabel(h: number): string {
   if (h < 24) return `${h}h`
-  if (h % 24 === 0) return h === 168 ? '7 dias' : `${h / 24} dia${h > 24 ? 's' : ''}`
+  if (h % 24 === 0) return tn(h / 24, '{n} dia', '{n} dias')
   return `${h}h`
+}
+
+/** "Hoje, 14:30" dentro de uma frase ("hoje, 14:30"; em inglês só Today/Tomorrow/Yesterday ficam minúsculos) */
+function inlineWhen(d: Date): string {
+  const s = friendlyDateTime(d)
+  return getLang() === 'en' ? s.replace(/^(Today|Tomorrow|Yesterday)\b/, (m) => m.toLowerCase()) : s.toLowerCase()
 }
 
 function Step({ n, title, done, children, extra }: { n: number; title: string; done: boolean; children: ReactNode; extra?: ReactNode }) {
@@ -297,7 +304,7 @@ export function ComposerPage() {
           fill(p, false)
         })
         .catch((err) => {
-          toast.error('Post não encontrado', errorMessage(err))
+          toast.error(t('Post não encontrado'), errorMessage(err))
           navigate('queue')
         })
         .finally(finish)
@@ -329,7 +336,7 @@ export function ComposerPage() {
           setRestoredDraft(true)
         })
         .catch((err) => {
-          toast.error('Rascunho não encontrado', errorMessage(err))
+          toast.error(t('Rascunho não encontrado'), errorMessage(err))
           navigate('queue', { queueTab: 'drafts' })
         })
         .finally(finish)
@@ -337,7 +344,7 @@ export function ComposerPage() {
     }
     if (params?.template) {
       fill(params.template, true)
-      if (!params.templateName && params.template.media.length) toast.info('Post duplicado', 'Ajuste a data e confirme o novo agendamento.')
+      if (!params.templateName && params.template.media.length) toast.info(t('Post duplicado'), t('Ajuste a data e confirme o novo agendamento.'))
     } else if (params?.targets?.length) {
       setTargets(params.targets)
     } else if (params?.date) {
@@ -446,10 +453,10 @@ export function ComposerPage() {
   const targetErrors: Record<number, string> = {}
   if (usePerTarget) {
     for (const p of plan) {
-      if (!p.sendAt || isBefore(p.sendAt, addMinutes(new Date(), -1))) targetErrors[p.chat.id] = 'Escolha uma data futura para este destino.'
-      else if (p.ownDelete && !p.deleteAt) targetErrors[p.chat.id] = 'Escolha quando apagar neste destino.'
+      if (!p.sendAt || isBefore(p.sendAt, addMinutes(new Date(), -1))) targetErrors[p.chat.id] = t('Escolha uma data futura para este destino.')
+      else if (p.ownDelete && !p.deleteAt) targetErrors[p.chat.id] = t('Escolha quando apagar neste destino.')
       else if (p.deleteAt && isBefore(p.deleteAt, addMinutes(p.sendAt, 1)))
-        targetErrors[p.chat.id] = 'A exclusão deve ser pelo menos 1 minuto após a publicação deste destino.'
+        targetErrors[p.chat.id] = t('A exclusão deve ser pelo menos 1 minuto após a publicação deste destino.')
     }
   }
   const planSends = plan.map((p) => p.sendAt).filter((d): d is Date => !!d)
@@ -457,40 +464,40 @@ export function ComposerPage() {
   const lastSend = planSends.length ? new Date(Math.max(...planSends.map((d) => d.getTime()))) : null
 
   const errors = {
-    targets: targets.length === 0 ? 'Escolha pelo menos um destino.' : null,
+    targets: targets.length === 0 ? t('Escolha pelo menos um destino.') : null,
     topics: missingTopics.length
-      ? `Escolha o tópico de ${missingTopics.map((c) => c.title).join(', ')}.`
+      ? t('Escolha o tópico de {names}.', { names: missingTopics.map((c) => c.title).join(', ') })
       : null,
     content:
       length === 0 && media.length === 0
-        ? 'Escreva um texto ou anexe uma imagem.'
+        ? t('Escreva um texto ou anexe uma imagem.')
         : length > limit
-          ? `Texto acima do limite (${length}/${limit}).`
+          ? t('Texto acima do limite ({length}/{limit}).', { length, limit })
           : null,
     sendAt: usePerTarget
       ? Object.keys(targetErrors).length
-        ? 'Confira os horários de cada destino.'
+        ? t('Confira os horários de cada destino.')
         : null
       : sendMode === 'schedule' && (!sendAt || isBefore(sendAt, addMinutes(new Date(), -1)))
-        ? 'Escolha uma data futura para a publicação.'
+        ? t('Escolha uma data futura para a publicação.')
         : null,
     deleteAt: usePerTarget
       ? deleteOn && deleteMode === 'at' && !deleteAt
-        ? 'Escolha a data da exclusão padrão.'
+        ? t('Escolha a data da exclusão padrão.')
         : null
       : deleteOn && (!effectiveDelete || !effectiveSend || isBefore(effectiveDelete, addMinutes(effectiveSend, 1)))
-        ? 'A exclusão deve ser pelo menos 1 minuto após a publicação.'
+        ? t('A exclusão deve ser pelo menos 1 minuto após a publicação.')
         : null
   }
   const firstError = Object.values(errors).find(Boolean)
   const previewChat = selectedChats.find((c) => c.id === previewId) ?? selectedChats[0] ?? null
 
   const checklist = [
-    { label: 'Destino escolhido', ok: !errors.targets },
-    ...(forumChats.length ? [{ label: 'Tópicos dos grupos', ok: !errors.topics }] : []),
-    { label: 'Conteúdo pronto', ok: !errors.content },
-    { label: usePerTarget ? 'Horários dos destinos' : 'Data de publicação', ok: !errors.sendAt },
-    ...(deleteOn ? [{ label: 'Exclusão programada', ok: !errors.deleteAt }] : [])
+    { label: t('Destino escolhido'), ok: !errors.targets },
+    ...(forumChats.length ? [{ label: t('Tópicos dos grupos'), ok: !errors.topics }] : []),
+    { label: t('Conteúdo pronto'), ok: !errors.content },
+    { label: usePerTarget ? t('Horários dos destinos') : t('Data de publicação'), ok: !errors.sendAt },
+    ...(deleteOn ? [{ label: t('Exclusão programada'), ok: !errors.deleteAt }] : [])
   ]
 
   // ------------------------------------------------------------ ações
@@ -501,11 +508,11 @@ export function ComposerPage() {
 
   const discard = async (): Promise<void> => {
     const ok = await confirm({
-      title: editId ? 'Descartar alterações?' : 'Apagar este rascunho?',
+      title: editId ? t('Descartar alterações?') : t('Apagar este rascunho?'),
       description: editId
-        ? 'O post continuará como estava.'
-        : 'O rascunho sai da lista de Rascunhos e o texto, os destinos e as imagens são apagados.',
-      confirmLabel: 'Descartar',
+        ? t('O post continuará como estava.')
+        : t('O rascunho sai da lista de Rascunhos e o texto, os destinos e as imagens são apagados.'),
+      confirmLabel: t('Descartar'),
       danger: true,
       level: 'single'
     })
@@ -529,20 +536,20 @@ export function ComposerPage() {
   const submit = async (): Promise<void> => {
     setTouched(true)
     if (firstError) {
-      toast.error('Confira o post', firstError)
+      toast.error(t('Confira o post'), firstError)
       return
     }
     const sendDate = sendMode === 'now' ? new Date() : usePerTarget ? (firstSend as Date) : (sendAt as Date)
     const spread = usePerTarget && firstSend && lastSend && firstSend.getTime() !== lastSend.getTime()
     const anyDelete = plan.some((p) => p.deleteAt)
     const ok = await confirm({
-      title: editId ? 'Salvar alterações?' : sendMode === 'now' ? 'Publicar agora?' : 'Confirmar agendamento',
+      title: editId ? t('Salvar alterações?') : sendMode === 'now' ? t('Publicar agora?') : t('Confirmar agendamento'),
       description:
         sendMode === 'now'
-          ? 'O post será enviado assim que você confirmar.'
+          ? t('O post será enviado assim que você confirmar.')
           : spread
-            ? `Cada destino será publicado no próprio horário, de ${friendlyDateTime(firstSend).toLowerCase()} a ${friendlyDateTime(lastSend).toLowerCase()}.`
-            : `O post será publicado ${friendlyDateTime(sendDate).toLowerCase()} usando sua conta.`,
+            ? t('Cada destino será publicado no próprio horário, de {from} a {to}.', { from: inlineWhen(firstSend), to: inlineWhen(lastSend) })
+            : t('O post será publicado {when} usando sua conta.', { when: inlineWhen(sendDate) }),
       summary: (
         <ScheduleSummary
           source={source}
@@ -557,17 +564,17 @@ export function ComposerPage() {
         />
       ),
       checks: [
-        'Revisei o texto e a formatação na prévia',
-        `Os ${selectedChats.length} destino(s) estão corretos`,
-        ...(forumChats.length ? ['O tópico de cada grupo está certo'] : []),
+        t('Revisei o texto e a formatação na prévia'),
+        tn(selectedChats.length, 'O destino está correto', 'Os {n} destinos estão corretos'),
+        ...(forumChats.length ? [t('O tópico de cada grupo está certo')] : []),
         sendMode === 'now'
-          ? 'Quero publicar imediatamente'
+          ? t('Quero publicar imediatamente')
           : usePerTarget
-            ? 'O horário de cada destino está correto'
-            : 'A data e a hora de publicação estão corretas',
-        ...((usePerTarget ? anyDelete : effectiveDelete) ? ['A exclusão automática está no horário certo'] : [])
+            ? t('O horário de cada destino está correto')
+            : t('A data e a hora de publicação estão corretas'),
+        ...((usePerTarget ? anyDelete : effectiveDelete) ? [t('A exclusão automática está no horário certo')] : [])
       ],
-      confirmLabel: editId ? 'Salvar' : sendMode === 'now' ? 'Publicar' : 'Agendar',
+      confirmLabel: editId ? t('Salvar') : sendMode === 'now' ? t('Publicar') : t('Agendar'),
       icon: sendMode === 'now' ? <Rocket size={22} /> : <CalendarCheck size={22} />
     })
     if (!ok) return
@@ -611,25 +618,26 @@ export function ComposerPage() {
       upsert(post)
       setDirty(false)
       toast.success(
-        editId ? 'Alterações salvas' : sendMode === 'now' ? 'Enviando agora 🚀' : 'Post agendado ✅',
+        editId ? t('Alterações salvas') : sendMode === 'now' ? t('Enviando agora 🚀') : t('Post agendado ✅'),
         sendMode === 'now' ? undefined : friendlyDateTime(post.sendAt)
       )
       navigate('queue', { focusPostId: post.id })
     } catch (err) {
-      toast.error('Não foi possível salvar', errorMessage(err))
+      toast.error(t('Não foi possível salvar'), errorMessage(err))
     } finally {
       setSubmitting(false)
     }
   }
 
+  const dayTime = getLang() === 'en' ? 'MM/dd HH:mm' : 'dd/MM HH:mm'
   const now = new Date()
   const sendPresets: { label: string; date: Date }[] = [
-    { label: 'Em 30 min', date: startOfMinute(addMinutes(now, 30)) },
-    { label: 'Em 1 hora', date: startOfMinute(addHours(now, 1)) },
-    { label: 'Hoje 18:00', date: setMinutes(setHours(now, 18), 0) },
-    { label: 'Hoje 21:00', date: setMinutes(setHours(now, 21), 0) },
-    { label: 'Amanhã 09:00', date: setMinutes(setHours(addDays(now, 1), 9), 0) },
-    { label: 'Amanhã 12:00', date: setMinutes(setHours(addDays(now, 1), 12), 0) }
+    { label: t('Em 30 min'), date: startOfMinute(addMinutes(now, 30)) },
+    { label: t('Em 1 hora'), date: startOfMinute(addHours(now, 1)) },
+    { label: t('Hoje {time}', { time: '18:00' }), date: setMinutes(setHours(now, 18), 0) },
+    { label: t('Hoje {time}', { time: '21:00' }), date: setMinutes(setHours(now, 21), 0) },
+    { label: t('Amanhã {time}', { time: '09:00' }), date: setMinutes(setHours(addDays(now, 1), 9), 0) },
+    { label: t('Amanhã {time}', { time: '12:00' }), date: setMinutes(setHours(addDays(now, 1), 12), 0) }
   ].filter((p) => !isBefore(p.date, now))
 
   if (loading) {
@@ -644,8 +652,8 @@ export function ComposerPage() {
     return (
       <div className="page-center col" style={{ gap: 12 }}>
         <AlertCircle size={32} className="subtle" />
-        <p>Este post já foi processado e não pode ser editado. Use “Duplicar”.</p>
-        <Button onClick={() => navigate('queue')}>Voltar</Button>
+        <p>{t('Este post já foi processado e não pode ser editado. Use “Duplicar”.')}</p>
+        <Button onClick={() => navigate('queue')}>{t('Voltar')}</Button>
       </div>
     )
   }
@@ -655,15 +663,15 @@ export function ComposerPage() {
       <div className="composer__main">
         <PageHeader
           icon={<PenSquare size={22} />}
-          title={editId ? `Editar post #${editId}` : 'Novo post'}
+          title={editId ? t('Editar post #{id}', { id: editId }) : t('Novo post')}
           subtitle={
             editId ? (
-              'Edite o conteúdo e confirme para reagendar.'
+              t('Edite o conteúdo e confirme para reagendar.')
             ) : restoredDraft || shownSave !== 'idle' ? (
               <span className="composer-sub">
                 {restoredDraft && (
                   <span className="badge badge--accent">
-                    <FilePen size={12} /> {draftId ? `Rascunho #${draftId}` : 'Rascunho restaurado'}
+                    <FilePen size={12} /> {draftId ? t('Rascunho #{id}', { id: draftId }) : t('Rascunho restaurado')}
                   </span>
                 )}
                 <AnimatePresence mode="wait" initial={false}>
@@ -678,24 +686,24 @@ export function ComposerPage() {
                 >
                   {shownSave === 'error' ? (
                     <>
-                      <CloudOff size={14} /> Não foi possível salvar o rascunho
+                      <CloudOff size={14} /> {t('Não foi possível salvar o rascunho')}
                     </>
                   ) : shownSave === 'saved' ? (
                     <>
-                      <CheckCircle2 size={14} /> Rascunho salvo{savedAt ? ` às ${fmt(savedAt, 'HH:mm')}` : ''}
+                      <CheckCircle2 size={14} /> {savedAt ? t('Rascunho salvo às {time}', { time: fmt(savedAt, 'HH:mm') }) : t('Rascunho salvo')}
                     </>
                   ) : shownSave === 'idle' ? (
-                    'continuando de onde você parou'
+                    t('continuando de onde você parou')
                   ) : (
                     <>
-                      <Spinner size={12} /> Salvando rascunho…
+                      <Spinner size={12} /> {t('Salvando rascunho…')}
                     </>
                   )}
                 </motion.span>
                 </AnimatePresence>
               </span>
             ) : (
-              <span className="composer-sub">Escreva, escolha os destinos e agende — veja a prévia ao lado. O rascunho é salvo sozinho.</span>
+              <span className="composer-sub">{t('Escreva, escolha os destinos e agende — veja a prévia ao lado. O rascunho é salvo sozinho.')}</span>
             )
           }
           actions={
@@ -721,29 +729,29 @@ export function ComposerPage() {
               />
               {!editId && draftCount > 0 && (
                 <Button variant="ghost" icon={<FilePen size={15} />} onClick={() => navigate('queue', { queueTab: 'drafts' })}>
-                  Rascunhos ({draftCount})
+                  {t('Rascunhos ({count})', { count: draftCount })}
                 </Button>
               )}
               {(source || targets.length > 0 || media.length > 0 || editId || draftId) && (
                 <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => void discard()}>
-                  Descartar
+                  {t('Descartar')}
                 </Button>
               )}
             </div>
           }
         />
 
-        <Step n={1} title="Destinos" done={!errors.targets && !errors.topics}>
+        <Step n={1} title={t('Destinos')} done={!errors.targets && !errors.topics}>
           <TargetPicker value={targets} onChange={setTargets} invalid={touched && !!errors.targets} />
           {touched && errors.targets && <p className="field__error">{errors.targets}</p>}
           <TopicRows
             chats={forumChats}
             value={topics}
             touched={touched}
-            onChange={(id, t) =>
+            onChange={(id, tp) =>
               setTopics((prev) => {
                 const next = { ...prev }
-                if (t) next[id] = t
+                if (tp) next[id] = tp
                 else delete next[id]
                 return next
               })
@@ -752,42 +760,47 @@ export function ComposerPage() {
           {touched && errors.topics && <p className="field__error">{errors.topics}</p>}
         </Step>
 
-        <Step n={2} title="Conteúdo" done={!errors.content}>
+        <Step n={2} title={t('Conteúdo')} done={!errors.content}>
           <Editor
             value={source}
             onChange={setSource}
             limit={limit}
-            placeholder={'Escreva sua mensagem…\n\nUse a barra acima para **negrito**, __itálico__, ||spoiler|| e mais.\nOu cole (Ctrl+V) um post copiado do Telegram: a formatação vem junto.'}
+            placeholder={[
+              t('Escreva sua mensagem…'),
+              '',
+              t('Use a barra acima para **negrito**, __itálico__, ||spoiler|| e mais.'),
+              t('Ou cole com Ctrl+V um post copiado do Telegram: a formatação vem junto.')
+            ].join('\n')}
             onPasteImages={(files) => mediaPanel.current?.paste(files)}
           />
           <MediaPanel ref={mediaPanel} items={media} onChange={setMedia} onRemove={removeMedia} />
           {media.length > 0 && (
             <p className="hint-line">
-              Com imagens, o texto vira legenda (limite de {limit.toLocaleString('pt-BR')} caracteres).
-              {media.length > 1 && ' Arraste para reordenar — a primeira é a capa do álbum.'}
+              {t('Com imagens, o texto vira legenda (limite de {limit} caracteres).', { limit: limit.toLocaleString(intlLocale()) })}
+              {media.length > 1 && ` ${t('Arraste para reordenar — a primeira é a capa do álbum.')}`}
             </p>
           )}
           {touched && errors.content && <p className="field__error">{errors.content}</p>}
         </Step>
 
-        <Step n={3} title="Agendamento" done={!errors.sendAt && !errors.deleteAt}>
+        <Step n={3} title={t('Agendamento')} done={!errors.sendAt && !errors.deleteAt}>
           <div className="schedule">
             <div className="schedule__block">
               <div className="schedule__label">
-                <Send size={15} /> Publicar
+                <Send size={15} /> {t('Publicar')}
               </div>
               <Segmented
                 layoutId="send-mode"
                 value={sendMode}
                 onChange={setSendMode}
                 options={[
-                  { value: 'schedule', label: 'Agendar', icon: <CalendarCheck size={14} /> },
-                  { value: 'now', label: 'Agora', icon: <Zap size={14} /> }
+                  { value: 'schedule', label: t('Agendar'), icon: <CalendarCheck size={14} /> },
+                  { value: 'now', label: t('Agora'), icon: <Zap size={14} /> }
                 ]}
               />
               {sendMode === 'schedule' ? (
                 <motion.div className="col" style={{ gap: 10 }} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
-                  {usePerTarget && <span className="schedule__sublabel">Horário base · usado ao escalonar e para novos destinos</span>}
+                  {usePerTarget && <span className="schedule__sublabel">{t('Horário base · usado ao escalonar e para novos destinos')}</span>}
                   <DateTimePicker value={sendAt} onChange={setSendAt} min={new Date()} invalid={!usePerTarget && touched && !!errors.sendAt} />
                   <div className="chips">
                     {sendPresets.map((p) => (
@@ -804,7 +817,7 @@ export function ComposerPage() {
                 </motion.div>
               ) : (
                 <p className="hint-line">
-                  <Zap size={14} /> Será publicado imediatamente após a confirmação.
+                  <Zap size={14} /> {t('Será publicado imediatamente após a confirmação.')}
                 </p>
               )}
               {sendMode === 'schedule' && (
@@ -815,10 +828,10 @@ export function ComposerPage() {
                     onChange={setPerTarget}
                     label={
                       <span className="row" style={{ gap: 6 }}>
-                        <SplitSquareVertical size={15} /> Horário por destino
+                        <SplitSquareVertical size={15} /> {t('Horário por destino')}
                       </span>
                     }
-                    description={targets.length < 2 ? 'Escolha 2 ou mais destinos para usar' : 'Cada canal/grupo com o próprio horário'}
+                    description={targets.length < 2 ? t('Escolha 2 ou mais destinos para usar') : t('Cada canal/grupo com o próprio horário')}
                   />
                 </div>
               )}
@@ -831,10 +844,10 @@ export function ComposerPage() {
                 onChange={setDeleteOn}
                 label={
                   <span className="row" style={{ gap: 6 }}>
-                    <Trash2 size={15} /> Apagar automaticamente
+                    <Trash2 size={15} /> {t('Apagar automaticamente')}
                   </span>
                 }
-                description={usePerTarget ? 'Regra padrão: cada destino conta a partir do próprio envio' : 'Remove a mensagem dos destinos no momento definido'}
+                description={usePerTarget ? t('Regra padrão: cada destino conta a partir do próprio envio') : t('Remove a mensagem dos destinos no momento definido')}
               />
               {deleteOn && (
                 <motion.div className="col" style={{ gap: 10 }} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
@@ -844,8 +857,8 @@ export function ComposerPage() {
                     value={deleteMode}
                     onChange={setDeleteMode}
                     options={[
-                      { value: 'after', label: 'Depois de…' },
-                      { value: 'at', label: 'Em data específica' }
+                      { value: 'after', label: t('Depois de…') },
+                      { value: 'at', label: t('Em data específica') }
                     ]}
                   />
                   {deleteMode === 'after' ? (
@@ -861,13 +874,13 @@ export function ComposerPage() {
                       value={deleteAt}
                       onChange={setDeleteAt}
                       min={effectiveSend ?? new Date()}
-                      placeholder="Quando apagar"
+                      placeholder={t('Quando apagar')}
                       invalid={touched && !!errors.deleteAt}
                     />
                   )}
                   {effectiveDelete && !errors.deleteAt && !usePerTarget && (
                     <p className="hint-line">
-                      <Trash2 size={13} /> Será apagado: <b>{friendlyDateTime(effectiveDelete)}</b>
+                      <Trash2 size={13} /> {t('Será apagado:')} <b>{friendlyDateTime(effectiveDelete)}</b>
                     </p>
                   )}
                   {touched && errors.deleteAt && <p className="field__error">{errors.deleteAt}</p>}
@@ -893,31 +906,31 @@ export function ComposerPage() {
           </div>
         </Step>
 
-        <Step n={4} title="Opções" done>
+        <Step n={4} title={t('Opções')} done>
           <div className="options-grid">
             <Switch
               checked={options.silent}
               onChange={(v) => setOptions((o) => ({ ...o, silent: v }))}
-              label="Envio silencioso"
-              description="Membros recebem sem som de notificação"
+              label={t('Envio silencioso')}
+              description={t('Membros recebem sem som de notificação')}
             />
             <Switch
               checked={options.disablePreview}
               onChange={(v) => setOptions((o) => ({ ...o, disablePreview: v }))}
-              label="Sem prévia de links"
-              description="Não gera o cartão de pré-visualização"
+              label={t('Sem prévia de links')}
+              description={t('Não gera o cartão de pré-visualização')}
               disabled={media.length > 0}
             />
             <Switch
               checked={options.pin}
               onChange={(v) => setOptions((o) => ({ ...o, pin: v }))}
-              label="Fixar mensagem"
-              description="Fixa no topo após publicar (requer permissão)"
+              label={t('Fixar mensagem')}
+              description={t('Fixa no topo após publicar (requer permissão)')}
             />
           </div>
           <Field
-            label="Nota interna (opcional)"
-            placeholder="Só você vê — ex.: campanha Black Friday"
+            label={t('Nota interna (opcional)')}
+            placeholder={t('Só você vê — ex.: campanha Black Friday')}
             value={note}
             maxLength={200}
             onChange={(e) => setNote(e.target.value)}
@@ -929,7 +942,7 @@ export function ComposerPage() {
       <aside className="composer__side">
         <div className="composer__side-head">
           <Eye size={16} />
-          <h3>Prévia</h3>
+          <h3>{t('Prévia')}</h3>
           <div className="grow" />
           {selectedChats.length > 1 && (
             <div className="preview-targets">
@@ -972,15 +985,15 @@ export function ComposerPage() {
             </span>
           ) : (
             <span className="muted">
-              {targets.length ? `${targets.length} destino(s)` : 'Nenhum destino'} ·{' '}
+              {targets.length ? tn(targets.length, '{n} destino', '{n} destinos') : t('Nenhum destino')} ·{' '}
               {sendMode === 'now'
-                ? 'publicação imediata'
+                ? t('publicação imediata')
                 : usePerTarget && firstSend && lastSend && firstSend.getTime() !== lastSend.getTime()
-                  ? `horário por destino · de ${fmt(firstSend, 'dd/MM HH:mm')} a ${fmt(lastSend, 'dd/MM HH:mm')}`
+                  ? t('horário por destino · de {from} a {to}', { from: fmt(firstSend, dayTime), to: fmt(lastSend, dayTime) })
                   : sendAt
                     ? friendlyDateTime(usePerTarget && firstSend ? firstSend : sendAt)
-                    : 'sem data'}
-              {!usePerTarget && effectiveDelete && ` · apaga ${friendlyDateTime(effectiveDelete).toLowerCase()}`}
+                    : t('sem data')}
+              {!usePerTarget && effectiveDelete && ` · ${t('apaga {when}', { when: inlineWhen(effectiveDelete) })}`}
             </span>
           )}
         </div>
@@ -991,7 +1004,7 @@ export function ComposerPage() {
           icon={editId ? <Save size={17} /> : sendMode === 'now' ? <Rocket size={17} /> : <CalendarCheck size={17} />}
           onClick={() => void submit()}
         >
-          {editId ? 'Salvar alterações' : sendMode === 'now' ? 'Publicar agora' : 'Agendar post'}
+          {editId ? t('Salvar alterações') : sendMode === 'now' ? t('Publicar agora') : t('Agendar post')}
         </Button>
       </motion.footer>
     </div>

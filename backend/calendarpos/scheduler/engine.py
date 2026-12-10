@@ -22,6 +22,7 @@ from datetime import timedelta
 from typing import Any
 
 from ..config import DELAY_BETWEEN_TARGETS_SECONDS, SCHEDULER_TICK_SECONDS
+from ..i18n import _
 from ..media.service import MediaService
 from ..rpc.errors import RpcError
 from ..services.activity import ActivityService
@@ -138,10 +139,12 @@ class Scheduler:
             for t in self.posts.target_rows(row["id"]):
                 if t["status"] == T_PENDING and (t["send_at"] or "") <= now_iso:
                     self.posts.mark_target_failed(
-                        t["id"], "Envio interrompido (o app foi fechado). Verifique o chat antes de reenviar."
+                        t["id"], _("Envio interrompido (o app foi fechado). Verifique o chat antes de reenviar.")
                     )
             self._settle(row["id"])
-            self.activity.log("error", "interrupted", f"Envio do post #{row['id']} foi interrompido.", row["id"])
+            self.activity.log(
+                "error", "interrupted", _("Envio do post #{id} foi interrompido.", id=row["id"]), row["id"]
+            )
 
     async def tick(self) -> None:
         if not self.telegram.ready:
@@ -189,12 +192,16 @@ class Scheduler:
             names = ", ".join(t["chat_title"] for t in missed[:3]) + ("…" if len(missed) > 3 else "")
             self.activity.log(
                 "warning", "missed",
-                f"Post #{post_id} não foi enviado no horário para {names} (app fechado/offline). "
-                "Reagende ou envie agora.",
+                _(
+                    "Post #{id} não foi enviado no horário para {names} (app fechado/offline). "
+                    "Reagende ou envie agora.",
+                    id=post_id, names=names,
+                ),
                 post_id,
             )
             self.activity.notify(
-                "Post não enviado", f"O post #{post_id} passou do horário em {len(missed)} destino(s).",
+                _("Post não enviado"),
+                _("O post #{id} passou do horário em {count} destino(s).", id=post_id, count=len(missed)),
                 "warning", post_id,
             )
         to_send = [t for t in due if t not in missed]
@@ -224,25 +231,33 @@ class Scheduler:
             when = nxt["send_at"] if nxt else None
             self.activity.log(
                 "success" if ok == len(rows) else "warning", "sent_partial_batch",
-                f"Post #{post_id} publicado em {ok} de {len(rows)} destino(s) deste horário; "
-                f"próximo envio em {when}.",
+                _(
+                    "Post #{id} publicado em {ok} de {total} destino(s) deste horário; próximo envio em {when}.",
+                    id=post_id, ok=ok, total=len(rows), when=when,
+                ),
                 post_id,
             )
             if ok:
-                self.activity.notify("Post publicado ✅", f"Post #{post_id} enviado para {ok} destino(s). "
-                                     "Os demais seguem agendados.", "success", post_id)
+                self.activity.notify(
+                    _("Post publicado ✅"),
+                    _("Post #{id} enviado para {ok} destino(s). Os demais seguem agendados.", id=post_id, ok=ok),
+                    "success", post_id,
+                )
             return
         if status == POST_SENT:
-            self.activity.log("success", "sent", f"Post #{post_id} publicado com sucesso.", post_id)
-            self.activity.notify("Post publicado ✅", f"Post #{post_id} enviado para {ok} destino(s).",
-                                 "success", post_id)
+            self.activity.log("success", "sent", _("Post #{id} publicado com sucesso.", id=post_id), post_id)
+            self.activity.notify(
+                _("Post publicado ✅"),
+                _("Post #{id} enviado para {ok} destino(s).", id=post_id, ok=ok),
+                "success", post_id,
+            )
         elif status == POST_PARTIAL:
-            self.activity.log("warning", "partial", f"Post #{post_id} publicado parcialmente.", post_id)
-            self.activity.notify("Publicação parcial ⚠️", f"Alguns destinos do post #{post_id} falharam.",
+            self.activity.log("warning", "partial", _("Post #{id} publicado parcialmente.", id=post_id), post_id)
+            self.activity.notify(_("Publicação parcial ⚠️"), _("Alguns destinos do post #{id} falharam.", id=post_id),
                                  "warning", post_id)
         elif status == POST_FAILED:
-            self.activity.log("error", "failed", f"Falha ao publicar o post #{post_id}.", post_id)
-            self.activity.notify("Falha na publicação ❌", f"O post #{post_id} não pôde ser enviado.",
+            self.activity.log("error", "failed", _("Falha ao publicar o post #{id}.", id=post_id), post_id)
+            self.activity.notify(_("Falha na publicação ❌"), _("O post #{id} não pôde ser enviado.", id=post_id),
                                  "error", post_id)
 
     async def _send_to_target(
@@ -267,7 +282,7 @@ class Scheduler:
                 return
             except Exception:  # noqa: BLE001
                 log.exception("Erro inesperado ao enviar")
-                self.posts.mark_target_failed(target["id"], "Erro inesperado ao enviar.")
+                self.posts.mark_target_failed(target["id"], _("Erro inesperado ao enviar."))
                 return
 
     def _settle(self, post_id: int) -> str:
@@ -297,12 +312,12 @@ class Scheduler:
     async def delete_now(self, post_id: int) -> dict[str, Any]:
         row = self.posts.get_row(post_id)
         if row is None:
-            raise RpcError("not_found", "Post não encontrado.")
+            raise RpcError("not_found", _("Post não encontrado."))
         live = any(t["status"] in T_LIVE for t in self.posts.target_rows(post_id))
         if row["status"] not in (POST_SENT, POST_PARTIAL, POST_SCHEDULED) or not live:
-            raise RpcError("invalid_state", "Só é possível apagar posts já publicados.")
+            raise RpcError("invalid_state", _("Só é possível apagar posts já publicados."))
         if not self.telegram.ready:
-            raise RpcError("not_ready", "Conta do Telegram não conectada.")
+            raise RpcError("not_ready", _("Conta do Telegram não conectada."))
         async with self._work:
             await self._delete(post_id, automatic=False)
         return self.posts.get(post_id)  # type: ignore[return-value]
@@ -357,13 +372,28 @@ class Scheduler:
         done = len(targets) - len(failures)
         if not failures:
             whole = not still_live and not still_pending
-            what = f"Post #{post_id} apagado" if whole else f"Post #{post_id} apagado em {done} destino(s)"
-            self.activity.log(
-                "success", "deleted", f"{what} {'automaticamente' if automatic else 'manualmente'}.", post_id
-            )
+            if whole:
+                text = (
+                    _("Post #{id} apagado automaticamente.", id=post_id)
+                    if automatic
+                    else _("Post #{id} apagado manualmente.", id=post_id)
+                )
+            elif automatic:
+                text = _("Post #{id} apagado em {count} destino(s) automaticamente.", id=post_id, count=done)
+            else:
+                text = _("Post #{id} apagado em {count} destino(s) manualmente.", id=post_id, count=done)
+            self.activity.log("success", "deleted", text, post_id)
             if automatic:
-                self.activity.notify("Post apagado 🗑️", f"{what}, como agendado.", "info", post_id)
+                body = (
+                    _("Post #{id} apagado, como agendado.", id=post_id)
+                    if whole
+                    else _("Post #{id} apagado em {count} destino(s), como agendado.", id=post_id, count=done)
+                )
+                self.activity.notify(_("Post apagado 🗑️"), body, "info", post_id)
         elif automatic:
-            self.activity.notify("Falha ao apagar", f"Não foi possível apagar o post #{post_id} em "
-                                 f"{len(failures)} destino(s).", "error", post_id)
+            self.activity.notify(
+                _("Falha ao apagar"),
+                _("Não foi possível apagar o post #{id} em {count} destino(s).", id=post_id, count=len(failures)),
+                "error", post_id,
+            )
         self.emit("post.updated", self.posts.get(post_id))

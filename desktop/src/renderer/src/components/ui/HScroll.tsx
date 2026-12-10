@@ -5,6 +5,7 @@
 
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { t } from '@shared/i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 
 interface Metrics {
@@ -117,13 +118,13 @@ export function HScroll({ children, className, activeSelector = '.is-active' }: 
   return (
     <div className={clsx('hscroll', m.left && 'can-left', m.right && 'can-right', m.overflow && 'has-overflow', className)}>
       <div className="hscroll__body">
-        <button type="button" className="hscroll__arrow hscroll__arrow--left" tabIndex={-1} aria-label="Voltar" onClick={() => page(-1)}>
+        <button type="button" className="hscroll__arrow hscroll__arrow--left" tabIndex={-1} aria-label={t('Voltar')} onClick={() => page(-1)}>
           <ChevronLeft size={15} />
         </button>
         <div ref={view} className="hscroll__view" onScroll={measure}>
           <div className="hscroll__content">{children}</div>
         </div>
-        <button type="button" className="hscroll__arrow hscroll__arrow--right" tabIndex={-1} aria-label="Avançar" onClick={() => page(1)}>
+        <button type="button" className="hscroll__arrow hscroll__arrow--right" tabIndex={-1} aria-label={t('Avançar')} onClick={() => page(1)}>
           <ChevronRight size={15} />
         </button>
       </div>

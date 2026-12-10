@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ...i18n import _
 from .. import validation as v
 from ..errors import invalid
 
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 def _doc_id(raw: Any, field: str) -> int:
     s = str(raw)
     if not s.isdigit() or len(s) > 20 or not 0 < int(s) < 2**63:
-        raise invalid("Emoji inválido.", field)
+        raise invalid(_("Emoji inválido."), field)
     return int(s)
 
 

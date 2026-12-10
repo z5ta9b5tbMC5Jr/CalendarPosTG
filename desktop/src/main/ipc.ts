@@ -20,6 +20,7 @@ import type { Updater } from './updater'
 import { openExternalSafe } from './security'
 import { applyWindowTheme, isTrustedSender } from './window'
 import { readTelegramClipboard, withClipboardImage } from './clipboard'
+import { t } from '@shared/i18n'
 
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif']
 const MAX_IMPORT = 10
@@ -35,7 +36,7 @@ function normalizeError(err: unknown): RpcErrorShape {
     const e = err as RpcErrorShape
     return { code: String(e.code), message: String(e.message), data: e.data }
   }
-  return { code: 'internal', message: 'Erro inesperado.' }
+  return { code: 'internal', message: t('Erro inesperado.') }
 }
 
 function trusted(event: IpcMainInvokeEvent): boolean {
@@ -61,12 +62,12 @@ export function registerIpc({ backend, updater, getWindow, dataDir, secureStorag
   }
 
   ipcMain.handle(IPC.rpc, async (event, method: unknown, params: unknown): Promise<Result<unknown>> => {
-    if (!trusted(event)) return fail('forbidden', 'Origem não autorizada.')
+    if (!trusted(event)) return fail('forbidden', t('Origem não autorizada.'))
     if (typeof method !== 'string' || !RENDERER_METHODS.has(method)) {
-      return fail('forbidden', 'Operação não permitida.')
+      return fail('forbidden', t('Operação não permitida.'))
     }
     if (params !== undefined && params !== null && (typeof params !== 'object' || Array.isArray(params))) {
-      return fail('invalid_params', 'Parâmetros inválidos.')
+      return fail('invalid_params', t('Parâmetros inválidos.'))
     }
     try {
       const result = await backend.request(method, params ?? {})
@@ -86,10 +87,10 @@ export function registerIpc({ backend, updater, getWindow, dataDir, secureStorag
   ipcMain.handle(IPC.updateInstall, (event) => (trusted(event) ? updater.install() : null))
 
   ipcMain.handle(IPC.pickImages, async (event): Promise<Result<ImportResult>> => {
-    if (!trusted(event)) return fail('forbidden', 'Origem não autorizada.')
+    if (!trusted(event)) return fail('forbidden', t('Origem não autorizada.'))
     const win = getWindow()
     const options: Electron.OpenDialogOptions = {
-      title: 'Escolher imagens',
+      title: t('Escolher imagens'),
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Imagens', extensions: IMAGE_EXTENSIONS }]
     }
@@ -100,7 +101,7 @@ export function registerIpc({ backend, updater, getWindow, dataDir, secureStorag
 
   // Arrastar-e-soltar: caminhos obtidos via webUtils.getPathForFile no preload.
   ipcMain.handle(IPC.importPaths, async (event, paths: unknown): Promise<Result<ImportResult>> => {
-    if (!trusted(event)) return fail('forbidden', 'Origem não autorizada.')
+    if (!trusted(event)) return fail('forbidden', t('Origem não autorizada.'))
     if (!Array.isArray(paths) || paths.length === 0 || paths.length > MAX_IMPORT) {
       return fail('invalid_params', `Selecione de 1 a ${MAX_IMPORT} imagens.`)
     }
@@ -115,16 +116,16 @@ export function registerIpc({ backend, updater, getWindow, dataDir, secureStorag
       }
       valid.push(p)
     }
-    if (valid.length === 0) return fail('invalid_media', 'Nenhuma imagem válida (JPG, PNG, WEBP, BMP, GIF).')
+    if (valid.length === 0) return fail('invalid_media', t('Nenhuma imagem válida (JPG, PNG, WEBP, BMP, GIF).'))
     return importPaths(valid)
   })
 
   // Colar: formatação do Telegram Desktop e imagens da área de transferência
   ipcMain.handle(IPC.clipboardTelegram, (event) => (trusted(event) ? readTelegramClipboard() : null))
   ipcMain.handle(IPC.pasteImage, async (event): Promise<Result<ImportResult>> => {
-    if (!trusted(event)) return fail('forbidden', 'Origem não autorizada.')
+    if (!trusted(event)) return fail('forbidden', t('Origem não autorizada.'))
     const res = await withClipboardImage((path) => importPaths([path]))
-    return res ?? fail('invalid_media', 'Nenhuma imagem na área de transferência.')
+    return res ?? fail('invalid_media', t('Nenhuma imagem na área de transferência.'))
   })
 
   ipcMain.handle(IPC.appInfo, (event): AppInfo | null => {

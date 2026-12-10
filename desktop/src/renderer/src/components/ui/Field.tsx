@@ -6,6 +6,7 @@
 import clsx from 'clsx'
 import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
+import { t } from '@shared/i18n'
 
 export interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string
@@ -47,7 +48,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
             type="button"
             className="field__suffix-btn"
             onClick={() => setReveal((r) => !r)}
-            aria-label={reveal ? 'Ocultar' : 'Mostrar'}
+            aria-label={reveal ? t('Ocultar') : t('Mostrar')}
             tabIndex={-1}
           >
             {reveal ? <EyeOff size={16} /> : <Eye size={16} />}

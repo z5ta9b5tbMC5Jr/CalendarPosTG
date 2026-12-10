@@ -10,6 +10,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from ...config import MAX_MEDIA_PER_POST
+from ...i18n import _
 from .. import validation as v
 
 if TYPE_CHECKING:
@@ -27,13 +28,13 @@ def register(d: Dispatcher, ctx: Context) -> None:
         errors: list[str] = []
         for raw in paths:
             if not isinstance(raw, str) or len(raw) > 4096:
-                errors.append("Caminho inválido.")
+                errors.append(_("Caminho inválido."))
                 continue
             try:
                 # Processamento de imagem é CPU-bound: roda fora do event loop
                 out.append(await asyncio.to_thread(ctx.media.import_file, raw))
             except Exception as exc:  # noqa: BLE001
-                errors.append(getattr(exc, "message", "Falha ao importar imagem."))
+                errors.append(getattr(exc, "message", None) or _("Falha ao importar imagem."))
         return {"items": out, "errors": errors}
 
     async def thumb(p: dict[str, Any]) -> Any:

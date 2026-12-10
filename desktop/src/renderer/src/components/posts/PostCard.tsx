@@ -26,6 +26,7 @@ import { hasStats, usePostStats } from '@/components/analytics/PostStatsHost'
 import { type MouseEvent, useRef, useState } from 'react'
 import { SelectCheck } from './SelectCheck'
 import type { ChatKind, Post, PostTarget, TargetStatus } from '@shared/types'
+import { getLang, t, tk, tn } from '@shared/i18n'
 import { AvatarStack, ChatAvatar } from '@/components/ui/Avatar'
 import { IconButton } from '@/components/ui/Button'
 import { Menu } from '@/components/ui/Popover'
@@ -38,20 +39,20 @@ import { STATUS_META, StatusBadge } from './status'
 import { MediaThumb } from './MediaThumb'
 
 const TARGET_STATUS: Record<TargetStatus, { label: string; color: string; icon: typeof Clock }> = {
-  pending: { label: 'Aguardando', color: 'var(--accent)', icon: Clock },
-  sent: { label: 'Publicado', color: 'var(--success)', icon: CheckCircle2 },
-  failed: { label: 'Falhou', color: 'var(--danger)', icon: XCircle },
-  deleted: { label: 'Apagado', color: 'var(--text-3)', icon: Trash2 },
-  delete_failed: { label: 'Falha ao apagar', color: 'var(--danger)', icon: TriangleAlert },
-  cancelled: { label: 'Cancelado', color: 'var(--text-3)', icon: Ban },
-  missed: { label: 'Perdido', color: 'var(--warning)', icon: TriangleAlert }
+  pending: { label: tk('Aguardando'), color: 'var(--accent)', icon: Clock },
+  sent: { label: tk('Publicado'), color: 'var(--success)', icon: CheckCircle2 },
+  failed: { label: tk('Falhou'), color: 'var(--danger)', icon: XCircle },
+  deleted: { label: tk('Apagado'), color: 'var(--text-3)', icon: Trash2 },
+  delete_failed: { label: tk('Falha ao apagar'), color: 'var(--danger)', icon: TriangleAlert },
+  cancelled: { label: tk('Cancelado'), color: 'var(--text-3)', icon: Ban },
+  missed: { label: tk('Perdido'), color: 'var(--warning)', icon: TriangleAlert }
 }
 
 const KIND_LABEL: Record<ChatKind, string> = {
-  channel: 'Canal',
-  megagroup: 'Supergrupo',
-  group: 'Grupo',
-  self: 'Mensagens salvas'
+  channel: tk('Canal'),
+  megagroup: tk('Supergrupo'),
+  group: tk('Grupo'),
+  self: tk('Mensagens salvas')
 }
 
 /** Linha de um destino na lista expandida: status, horário e link para a mensagem. */
@@ -70,20 +71,20 @@ function TargetRow({ target, kind, username }: { target: PostTarget; kind?: Chat
           {target.topicTitle && <span className="target-row__topic"> › # {target.topicTitle}</span>}
         </span>
         <span className="target-row__sub truncate">
-          {kind ? KIND_LABEL[kind] : 'Chat'}
+          {kind ? t(KIND_LABEL[kind]) : t('Chat')}
           {username && ` · @${username}`}
           {when && ` · ${relative(when)}`}
           {!when && target.status === 'pending' && target.sendAt && ` · ${friendlyDateTime(target.sendAt).toLowerCase()}`}
-          {target.deleteAt && ['pending', 'sent', 'delete_failed'].includes(target.status) && ` · apaga ${fmt(target.deleteAt, "dd/MM HH:mm")}`}
+          {target.deleteAt && ['pending', 'sent', 'delete_failed'].includes(target.status) && ` · ${t('apaga {date}', { date: fmt(target.deleteAt, getLang() === 'en' ? 'MM/dd h:mm a' : 'dd/MM HH:mm') })}`}
         </span>
         {target.error && <span className="target-row__error">{target.error}</span>}
       </div>
       <span className="target-row__status">
         <Icon size={13} />
-        {meta.label}
+        {t(meta.label)}
       </span>
       {link && (
-        <button type="button" className="target-row__link" title="Abrir mensagem no Telegram" onClick={() => void window.calendarpos.app.openExternal(link)}>
+        <button type="button" className="target-row__link" title={t('Abrir mensagem no Telegram')} onClick={() => void window.calendarpos.app.openExternal(link)}>
           <ExternalLink size={14} />
         </button>
       )}
@@ -114,13 +115,13 @@ export function PostCard({
   const [showTargets, setShowTargets] = useState(false)
   const now = useNow(post.status === 'scheduled' ? 1000 : 60_000)
 
-  const targets = post.targets.map((t) => {
-    const chat = chats.find((c) => c.id === t.chatId)
-    return { id: t.chatId, title: t.chatTitle, kind: chat?.kind, username: chat?.username ?? null }
+  const targets = post.targets.map((x) => {
+    const chat = chats.find((c) => c.id === x.chatId)
+    return { id: x.chatId, title: x.chatTitle, kind: chat?.kind, username: chat?.username ?? null }
   })
-  const sentCount = post.targets.filter((t) => t.status === 'sent' || t.status === 'deleted').length
+  const sentCount = post.targets.filter((x) => x.status === 'sent' || x.status === 'deleted').length
   const text = snippet(post.source, compact ? 90 : 180)
-  const failed = post.targets.filter((t) => t.status === 'failed' || t.status === 'delete_failed')
+  const failed = post.targets.filter((x) => x.status === 'failed' || x.status === 'delete_failed')
   const editable = ['scheduled', 'failed', 'cancelled', 'missed'].includes(post.status)
 
   return (
@@ -147,8 +148,8 @@ export function PostCard({
         <div className="post-card__top">
           <StatusBadge status={post.status} />
           <span className="post-card__id">#{post.id}</span>
-          {post.options.silent && <VolumeX size={13} className="subtle" aria-label="Silencioso" />}
-          {post.options.pin && <Pin size={13} className="subtle" aria-label="Fixar" />}
+          {post.options.silent && <VolumeX size={13} className="subtle" aria-label={t('Silencioso')} />}
+          {post.options.pin && <Pin size={13} className="subtle" aria-label={t('Fixar')} />}
           {post.media.length > 0 && compact && (
             <span className="row subtle" style={{ gap: 3, fontSize: 12 }}>
               <ImageIcon size={13} /> {post.media.length}
@@ -165,16 +166,16 @@ export function PostCard({
               }}
               onDoubleClick={(e) => e.stopPropagation()}
             >
-              <BarChart3 size={13} /> Estatísticas
+              <BarChart3 size={13} /> {t('Estatísticas')}
             </button>
           )}
-          <IconButton ref={menuRef} label="Ações" size="sm" onClick={() => setMenuOpen((o) => !o)} active={menuOpen}>
+          <IconButton ref={menuRef} label={t('Ações')} size="sm" onClick={() => setMenuOpen((o) => !o)} active={menuOpen}>
             <MoreHorizontal size={16} />
           </IconButton>
           <Menu anchor={menuRef} open={menuOpen} onClose={() => setMenuOpen(false)} items={actions.menuFor(post)} />
         </div>
 
-        <p className={clsx('post-card__text', !text && 'subtle')}>{text || 'Somente imagem'}</p>
+        <p className={clsx('post-card__text', !text && 'subtle')}>{text || t('Somente imagem')}</p>
         {post.note && <p className="post-card__note">📝 {post.note}</p>}
 
         <div className="post-card__meta">
@@ -182,32 +183,32 @@ export function PostCard({
             type="button"
             className={clsx('post-card__targets-btn', showTargets && 'is-open')}
             aria-expanded={showTargets}
-            title={showTargets ? 'Ocultar destinos' : 'Ver canais e grupos de destino'}
+            title={showTargets ? t('Ocultar destinos') : t('Ver canais e grupos de destino')}
             onClick={() => setShowTargets((v) => !v)}
             onDoubleClick={(e) => e.stopPropagation()}
           >
             <AvatarStack items={targets} size={22} />
             <span className="post-card__targets truncate">
-              {targets.length === 1 ? targets[0].title : `${targets.length} destinos`}
+              {targets.length === 1 ? targets[0].title : tn(targets.length, '{n} destino', '{n} destinos')}
             </span>
             <ChevronDown size={14} className="post-card__chevron" />
           </button>
           <div className="grow" />
-          <span className="post-card__time" title="Publicação">
+          <span className="post-card__time" title={t('Publicação')}>
             <CalendarClock size={13} />
             {friendlyDateTime(post.sendAt)}
-            {post.status === 'scheduled' && <b className="post-card__countdown">em {countdown(post.sendAt, now)}</b>}
+            {post.status === 'scheduled' && <b className="post-card__countdown">{t('em {time}', { time: countdown(post.sendAt, now) })}</b>}
           </span>
           {post.deleteAt && post.status !== 'deleted' && (
-            <span className="post-card__time post-card__time--delete" title="Exclusão automática">
+            <span className="post-card__time post-card__time--delete" title={t('Exclusão automática')}>
               <Timer size={13} />
               {friendlyDateTime(post.deleteAt)}
             </span>
           )}
           {post.status === 'deleted' && (
-            <span className="post-card__time" title="Apagado">
+            <span className="post-card__time" title={t('Apagado')}>
               <Trash2 size={13} />
-              removido
+              {t('removido')}
             </span>
           )}
         </div>
@@ -224,20 +225,20 @@ export function PostCard({
             >
               <div className="post-card__targets-panel">
                 <div className="post-card__targets-head">
-                  <span>Destinos</span>
+                  <span>{t('Destinos')}</span>
                   <span className="subtle">
-                    {sentCount}/{post.targets.length} publicado(s)
+                    {t('{sent}/{total} publicado(s)', { sent: sentCount, total: post.targets.length })}
                   </span>
                 </div>
                 <ul className="target-list">
-                  {post.targets.map((t, i) => (
+                  {post.targets.map((x, i) => (
                     <motion.li
-                      key={t.id}
+                      key={x.id}
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.04 * Math.min(i, 8), duration: 0.2 }}
                     >
-                      <TargetRow target={t} kind={targets[i]?.kind} username={targets[i]?.username} />
+                      <TargetRow target={x} kind={targets[i]?.kind} username={targets[i]?.username} />
                     </motion.li>
                   ))}
                 </ul>
@@ -247,9 +248,9 @@ export function PostCard({
         </AnimatePresence>
         {failed.length > 0 && !showTargets && (
           <div className="post-card__errors">
-            {failed.slice(0, 3).map((t) => (
-              <div key={t.id}>
-                <b>{t.chatTitle}:</b> {t.error}
+            {failed.slice(0, 3).map((x) => (
+              <div key={x.id}>
+                <b>{x.chatTitle}:</b> {x.error}
               </div>
             ))}
           </div>

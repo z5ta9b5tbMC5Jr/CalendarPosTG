@@ -24,6 +24,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, BinaryIO
 
 from ..config import MAX_RPC_LINE_BYTES
+from ..i18n import _
 from .errors import RpcError
 
 log = logging.getLogger(__name__)
@@ -89,26 +90,26 @@ class Dispatcher:
             try:
                 msg = json.loads(raw.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError):
-                raise RpcError("parse_error", "Mensagem inválida.") from None
+                raise RpcError("parse_error", _("Mensagem inválida.")) from None
             if not isinstance(msg, dict):
-                raise RpcError("invalid_request", "Requisição inválida.")
+                raise RpcError("invalid_request", _("Requisição inválida."))
             if msg.get("__oversized__"):
-                raise RpcError("too_large", "Mensagem excede o tamanho máximo.")
+                raise RpcError("too_large", _("Mensagem excede o tamanho máximo."))
 
             req_id = msg.get("id")
             if not isinstance(req_id, int):
-                raise RpcError("invalid_request", "Requisição sem id numérico.")
+                raise RpcError("invalid_request", _("Requisição sem id numérico."))
             method = msg.get("method")
             if not isinstance(method, str) or method not in self._handlers:
-                raise RpcError("method_not_found", "Método desconhecido.")
+                raise RpcError("method_not_found", _("Método desconhecido."))
 
             handler, before_init = self._handlers[method]
             if not self.initialized and not before_init:
-                raise RpcError("not_initialized", "Backend ainda não inicializado.")
+                raise RpcError("not_initialized", _("Backend ainda não inicializado."))
 
             params = msg.get("params")
             if params is not None and not isinstance(params, dict):
-                raise RpcError("invalid_params", "Parâmetros devem ser um objeto.")
+                raise RpcError("invalid_params", _("Parâmetros devem ser um objeto."))
 
             result = await handler(params or {})
             self.transport.send({"id": req_id, "result": result})
@@ -119,7 +120,7 @@ class Dispatcher:
             log.exception("Erro interno ao processar requisição")
             if req_id is not None:
                 self.transport.send(
-                    {"id": req_id, "error": {"code": "internal", "message": "Erro interno no backend."}}
+                    {"id": req_id, "error": {"code": "internal", "message": _("Erro interno no backend.")}}
                 )
 
     async def serve(self, on_shutdown: Callable[[], Awaitable[None]]) -> None:

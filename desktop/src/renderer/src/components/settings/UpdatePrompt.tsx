@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useApp } from '@/store/app'
 import { useUpdate } from '@/store/update'
+import { t } from '@shared/i18n'
 
 const STORAGE_KEY = 'calendarpos.updatePrompt.v1'
 const SNOOZE_MS = 24 * 60 * 60 * 1000
@@ -69,7 +70,7 @@ export function UpdatePrompt() {
     }
   }
 
-  const label = status.manual ? 'Baixar no GitHub' : status.state === 'downloaded' ? 'Reiniciar e atualizar' : 'Baixar e instalar'
+  const label = status.manual ? t('Baixar no GitHub') : status.state === 'downloaded' ? t('Reiniciar e atualizar') : t('Baixar e instalar')
   const icon = status.manual ? <ExternalLink size={16} /> : status.state === 'downloaded' ? <Rocket size={16} /> : <ArrowDownToLine size={16} />
 
   return (
@@ -79,12 +80,12 @@ export function UpdatePrompt() {
           <Sparkles size={22} />
         </div>
         <div className="grow">
-          <h2>Nova versão {status.version} disponível</h2>
+          <h2>{t('Nova versão {version} disponível', { version: status.version })}</h2>
           <p className="muted">
-            Você está usando a versão <b>{status.currentVersion}</b>, que já está desatualizada.{' '}
+            {t('Você está usando a versão')} <b>{status.currentVersion}</b>{t(', que já está desatualizada.')}{' '}
             {status.manual
-              ? 'Baixe a versão nova no repositório oficial do GitHub e instale por cima: seus dados continuam.'
-              : 'Atualize para receber as correções e novidades.'}
+              ? t('Baixe a versão nova no repositório oficial do GitHub e instale por cima: seus dados continuam.')
+              : t('Atualize para receber as correções e novidades.')}
           </p>
         </div>
       </div>
@@ -92,28 +93,28 @@ export function UpdatePrompt() {
       <div className="confirm__body col" style={{ gap: 12 }}>
         {status.releaseNotes && (
           <div>
-            <p className="update-prompt__label">Novidades</p>
+            <p className="update-prompt__label">{t('Novidades')}</p>
             <pre className="update-notes">{status.releaseNotes}</pre>
           </div>
         )}
         <ul className="update-guarantees">
           <li>
-            <ShieldCheck size={15} /> Conta conectada, posts agendados e rascunhos continuam intactos.
+            <ShieldCheck size={15} /> {t('Conta conectada, posts agendados e rascunhos continuam intactos.')}
           </li>
           <li>
-            <ShieldCheck size={15} /> {status.manual ? 'Instale por cima da versão atual, sem desinstalar.' : 'Envios em andamento terminam antes de reiniciar.'}
+            <ShieldCheck size={15} /> {status.manual ? t('Instale por cima da versão atual, sem desinstalar.') : t('Envios em andamento terminam antes de reiniciar.')}
           </li>
         </ul>
       </div>
 
       <div className="confirm__foot">
         <Button variant="ghost" onClick={later}>
-          Depois
+          {t('Depois')}
         </Button>
         <div className="grow" />
         {!status.manual && (
           <Button variant="ghost" icon={<ExternalLink size={15} />} onClick={() => void window.calendarpos.app.openExternal(status.releaseUrl ?? RELEASES_URL)}>
-            Ver no GitHub
+            {t('Ver no GitHub')}
           </Button>
         )}
         <Button variant="primary" icon={icon} onClick={() => void act()}>

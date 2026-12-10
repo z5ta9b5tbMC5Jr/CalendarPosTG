@@ -4,6 +4,7 @@
  */
 
 import { create } from 'zustand'
+import { applyLangPref } from '@/lib/bootLang'
 import type { BackendState, Post, Settings, TelegramStatus } from '@shared/types'
 import { rpc } from '@/lib/rpc'
 
@@ -61,16 +62,25 @@ export const useApp = create<AppState>((set, get) => ({
 
   setBackend: (backend) => set({ backend }),
   setTelegram: (telegram) => set({ telegram }),
-  setSettings: (settings) => set({ settings }),
+  setSettings: (settings) => {
+    set({ settings })
+    applyLangPref(settings?.language)
+  },
 
   loadTelegram: async () => set({ telegram: await rpc('auth.status') }),
-  loadSettings: async () => set({ settings: await rpc('settings.get') }),
+  loadSettings: async () => {
+    const settings = await rpc('settings.get')
+    set({ settings })
+    applyLangPref(settings.language)
+  },
 
   updateSettings: async (values) => {
     const prev = get().settings
     if (prev) set({ settings: { ...prev, ...values } }) // otimista
     try {
-      set({ settings: await rpc('settings.set', { values }) })
+      const settings = await rpc('settings.set', { values })
+      set({ settings })
+      if (values.language !== undefined) applyLangPref(settings.language)
     } catch (err) {
       if (prev) set({ settings: prev })
       throw err

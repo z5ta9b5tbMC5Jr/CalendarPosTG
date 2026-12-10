@@ -54,9 +54,27 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   shortcutName: CalendarPosTG
-  license: ../LICENSE
+  # Sem página de licença (MIT não exige aceite): o LICENSE.txt vai junto com o app
   deleteAppDataOnUninstall: false   # desinstalar/atualizar NUNCA apaga conta, posts e rascunhos
   differentialPackage: true         # atualizações baixam só o que mudou
+  # Visual no estilo do app (artes em resources/, geradas por scripts/installer-art.py;
+  # textos e cores em resources/installer.nsh)
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerSidebar: resources/installerSidebar.bmp
+  uninstallerSidebar: resources/uninstallerSidebar.bmp
+  installerHeader: resources/installerHeader.bmp
+  include: resources/installer.nsh
+  # Português ou inglês automaticamente, pelo idioma do Windows
+  multiLanguageInstaller: true
+  installerLanguages: [en_US, pt_BR]
+  displayLanguageSelector: false
+dmg:
+  background: resources/dmg-background.png
+  window: { width: 540, height: 380 }
+  contents:
+    - { x: 140, y: 210 }
+    - { x: 400, y: 210, type: link, path: /Applications }
 mac:
   artifactName: ${productName}-${version}.${ext}
   icon: resources/icon.png

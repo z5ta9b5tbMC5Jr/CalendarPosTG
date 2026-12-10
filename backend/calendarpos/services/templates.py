@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..config import MAX_MEDIA_PER_POST, MAX_SOURCE_LENGTH, MAX_TARGETS_PER_POST, MAX_TEMPLATES
+from ..i18n import _
 from ..media.service import MediaService
 from ..rpc import validation as v
 from ..rpc.errors import RpcError, invalid, not_found
@@ -30,14 +31,14 @@ class TemplateService:
     def get(self, template_id: int) -> dict[str, Any]:
         t = self.templates.get(template_id)
         if t is None:
-            raise not_found("Modelo")
+            raise not_found(_("Modelo"))
         return t
 
     @staticmethod
     def _name(p: dict[str, Any]) -> str:
         name = " ".join(v.req_str(p, "name", min_len=1, max_len=60).split())
         if not name:
-            raise invalid("Dê um nome para o modelo.", "name")
+            raise invalid(_("Dê um nome para o modelo."), "name")
         return name
 
     def save(self, p: dict[str, Any]) -> dict[str, Any]:
@@ -45,12 +46,12 @@ class TemplateService:
         if template_id is not None:
             self.get(template_id)
         elif self.templates.count() >= MAX_TEMPLATES:
-            raise RpcError("limit", f"Limite de {MAX_TEMPLATES} modelos atingido. Apague alguns antigos.")
+            raise RpcError("limit", _("Limite de {max} modelos atingido. Apague alguns antigos.", max=MAX_TEMPLATES))
 
         source = v.req_str(p, "source", min_len=0, max_len=MAX_SOURCE_LENGTH, strip=False)
         media_ids = v.media_id_list(p, "mediaIds", max_len=MAX_MEDIA_PER_POST) if p.get("mediaIds") else []
         if not source.strip() and not media_ids:
-            raise invalid("O modelo precisa de um texto ou de uma imagem.", "source")
+            raise invalid(_("O modelo precisa de um texto ou de uma imagem."), "source")
         raw_opts = v.as_obj(p.get("options") if p.get("options") is not None else {})
         topics = []
         for item in v.req_list(p, "topics", max_len=MAX_TARGETS_PER_POST) if p.get("topics") else []:
@@ -82,7 +83,7 @@ class TemplateService:
             copies = []
             for mid in media_ids:
                 if self.media_repo.get(mid) is None:
-                    raise invalid("Uma das imagens não está mais disponível.", "mediaIds")
+                    raise invalid(_("Uma das imagens não está mais disponível."), "mediaIds")
                 copies.append(mid if mid in own else self.media.clone(mid)["id"])
         saved, removed = self.templates.save(template_id, data, copies)
         self.media.remove_files(removed)

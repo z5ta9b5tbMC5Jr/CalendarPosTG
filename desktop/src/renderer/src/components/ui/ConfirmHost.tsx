@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { AlertTriangle, ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ConfirmLevel } from '@shared/types'
+import { t, tk } from '@shared/i18n'
 import { useApp } from '@/store/app'
 import { useConfirm } from '@/store/confirm'
 import { Button } from './Button'
@@ -23,7 +24,7 @@ function stepsFor(level: ConfirmLevel, hasChecks: boolean): Step[] {
   return hasChecks ? ['review', 'verify', 'hold'] : ['review', 'hold']
 }
 
-const STEP_LABEL: Record<Step, string> = { review: 'Revisar', verify: 'Verificar', hold: 'Confirmar' }
+const STEP_LABEL: Record<Step, string> = { review: tk('Revisar'), verify: tk('Verificar'), hold: tk('Confirmar') }
 
 /**
  * Confirmação em múltiplas etapas, conforme o nível escolhido nas configurações:
@@ -76,7 +77,7 @@ export function ConfirmHost() {
               {steps.map((s, i) => (
                 <div key={s} className={clsx('stepper__item', i === index && 'is-current', i < index && 'is-done')}>
                   <span className="stepper__dot">{i + 1}</span>
-                  <span className="stepper__label">{STEP_LABEL[s]}</span>
+                  <span className="stepper__label">{t(STEP_LABEL[s])}</span>
                   {i < steps.length - 1 && <span className="stepper__bar" />}
                 </div>
               ))}
@@ -93,10 +94,10 @@ export function ConfirmHost() {
                 exit={{ opacity: 0, x: dir * -24 }}
                 transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
               >
-                {step === 'review' && (request.summary ?? <p className="muted">Deseja continuar?</p>)}
+                {step === 'review' && (request.summary ?? <p className="muted">{t('Deseja continuar?')}</p>)}
                 {step === 'verify' && (
                   <div className="confirm__checks">
-                    <p className="muted">Marque cada item para confirmar que você revisou:</p>
+                    <p className="muted">{t('Marque cada item para confirmar que você revisou:')}</p>
                     {checks.map((c, i) => (
                       <Checkbox
                         key={c}
@@ -110,9 +111,9 @@ export function ConfirmHost() {
                 )}
                 {step === 'hold' && (
                   <div className="confirm__hold">
-                    <p className="muted">Última etapa: pressione e segure o botão abaixo para confirmar.</p>
+                    <p className="muted">{t('Última etapa: pressione e segure o botão abaixo para confirmar.')}</p>
                     <HoldButton danger={request.danger} onConfirm={() => setTimeout(() => close(true), 350)}>
-                      Segure para {request.confirmLabel?.toLowerCase() ?? 'confirmar'}
+                      {t('Segure para {action}', { action: request.confirmLabel?.toLowerCase() ?? t('confirmar') })}
                     </HoldButton>
                   </div>
                 )}
@@ -123,11 +124,11 @@ export function ConfirmHost() {
           <div className="confirm__foot">
             {index > 0 ? (
               <Button variant="ghost" icon={<ArrowLeft size={16} />} onClick={() => go(-1)}>
-                Voltar
+                {t('Voltar')}
               </Button>
             ) : (
               <Button variant="ghost" onClick={() => close(false)}>
-                Cancelar
+                {t('Cancelar')}
               </Button>
             )}
             <div className="grow" />
@@ -138,7 +139,7 @@ export function ConfirmHost() {
                 disabled={step === 'verify' && !allChecked}
                 onClick={() => go(1)}
               >
-                Continuar
+                {t('Continuar')}
               </Button>
             )}
             {isLast && step !== 'hold' && (
@@ -148,7 +149,7 @@ export function ConfirmHost() {
                 onClick={() => close(true)}
                 autoFocus
               >
-                {request.confirmLabel ?? 'Confirmar'}
+                {request.confirmLabel ?? t('Confirmar')}
               </Button>
             )}
           </div>

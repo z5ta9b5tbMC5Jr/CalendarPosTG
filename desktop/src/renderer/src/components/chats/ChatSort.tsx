@@ -9,23 +9,24 @@ import { ArrowDownUp, Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Chat, ChatStats } from '@shared/types'
 import { Popover } from '@/components/ui/Popover'
+import { intlLocale, t, tk } from '@shared/i18n'
 
 export type ChatSortKey = 'name' | 'members' | 'membersAsc' | 'published' | 'scheduled' | 'next' | 'recent'
 
 export const SORT_LABEL: Record<ChatSortKey, string> = {
-  name: 'Nome (A–Z)',
-  members: 'Mais membros',
-  membersAsc: 'Menos membros',
-  published: 'Mais publicações',
-  scheduled: 'Mais agendamentos',
-  next: 'Próximo envio',
-  recent: 'Publicado recentemente'
+  name: tk('Nome (A–Z)'),
+  members: tk('Mais membros'),
+  membersAsc: tk('Menos membros'),
+  published: tk('Mais publicações'),
+  scheduled: tk('Mais agendamentos'),
+  next: tk('Próximo envio'),
+  recent: tk('Publicado recentemente')
 }
 
 const GROUPS: { title: string; keys: ChatSortKey[] }[] = [
-  { title: 'Público', keys: ['members', 'membersAsc'] },
-  { title: 'Postagens', keys: ['published', 'scheduled', 'next', 'recent'] },
-  { title: 'Outros', keys: ['name'] }
+  { title: tk('Público'), keys: ['members', 'membersAsc'] },
+  { title: tk('Postagens'), keys: ['published', 'scheduled', 'next', 'recent'] },
+  { title: tk('Outros'), keys: ['name'] }
 ]
 
 const STORAGE_KEY = 'calendarpos.chatSort'
@@ -35,7 +36,7 @@ export function loadSort(): ChatSortKey {
   return v && v in SORT_LABEL ? (v as ChatSortKey) : 'name'
 }
 
-const byName = (a: Chat, b: Chat): number => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })
+const byName = (a: Chat, b: Chat): number => a.title.localeCompare(b.title, intlLocale(), { sensitivity: 'base' })
 
 /** Ordena sem perder os favoritos de vista na ordem por nome (mesma regra da lista original) */
 export function sortChats(list: Chat[], key: ChatSortKey, stats: Record<number, ChatStats>): Chat[] {
@@ -77,15 +78,15 @@ export function ChatSortMenu({ value, onChange }: { value: ChatSortKey; onChange
     <>
       <button ref={anchor} type="button" className={clsx('chip chat-sort', open && 'is-active')} onClick={() => setOpen((o) => !o)}>
         <ArrowDownUp size={13} />
-        <span className="muted">Ordenar:</span> {SORT_LABEL[value]}
+        <span className="muted">{t('Ordenar:')}</span> {t(SORT_LABEL[value])}
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} placement="bottom-end" className="menu chat-sort__menu">
         {GROUPS.map((g) => (
           <div key={g.title} className="chat-sort__group">
-            <div className="chat-sort__title">{g.title}</div>
+            <div className="chat-sort__title">{t(g.title)}</div>
             {g.keys.map((k) => (
               <button key={k} type="button" className={clsx('menu__item', value === k && 'is-active')} onClick={() => pick(k)}>
-                <span className="grow">{SORT_LABEL[k]}</span>
+                <span className="grow">{t(SORT_LABEL[k])}</span>
                 {value === k && <Check size={14} />}
               </button>
             ))}

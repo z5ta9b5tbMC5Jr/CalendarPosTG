@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ...i18n import _
 from .. import validation as v
 from ..errors import invalid, not_found
 
@@ -38,9 +39,9 @@ def register(d: Dispatcher, ctx: Context) -> None:
         chat_id = v.req_int(p, "id")
         row = ctx.chats.get_row(chat_id)
         if row is None:
-            raise not_found("Grupo")
+            raise not_found(_("Grupo"))
         if not row["forum"]:
-            raise invalid("Este grupo não usa tópicos.", "id")
+            raise invalid(_("Este grupo não usa tópicos."), "id")
         topic_id = v.req_int(p, "topicId", min_v=1) if p.get("topicId") is not None else None
         title = v.req_str(p, "topicTitle", min_len=1, max_len=128) if topic_id is not None else None
         ctx.chats.set_default_topic(chat_id, topic_id, title)

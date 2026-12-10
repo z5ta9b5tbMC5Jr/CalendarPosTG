@@ -12,6 +12,7 @@ import { Popover } from '@/components/ui/Popover'
 import { Spinner } from '@/components/ui/Spinner'
 import { errorMessage } from '@/lib/rpc'
 import { useChats } from '@/store/chats'
+import { t, tn } from '@shared/i18n'
 
 export interface TopicPick {
   id: number
@@ -33,7 +34,7 @@ export function TopicSelect({
   onChange,
   invalid,
   compact,
-  placeholder = 'Escolher tópico',
+  placeholder,
   clearLabel
 }: {
   chatId: number
@@ -63,12 +64,12 @@ export function TopicSelect({
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase()
-    return (topics ?? []).filter((t) => !term || t.title.toLowerCase().includes(term))
+    return (topics ?? []).filter((tp) => !term || tp.title.toLowerCase().includes(term))
   }, [topics, q])
 
-  const current = topics?.find((t) => t.id === value?.id)
-  const pick = (t: TopicPick | null): void => {
-    onChange(t)
+  const current = topics?.find((tp) => tp.id === value?.id)
+  const pick = (tp: TopicPick | null): void => {
+    onChange(tp)
     setOpen(false)
   }
 
@@ -84,28 +85,28 @@ export function TopicSelect({
         }}
       >
         <Hash size={14} style={{ color: current ? topicColor(current) : undefined }} />
-        <span className="grow truncate">{value?.title ?? placeholder}</span>
+        <span className="grow truncate">{value?.title ?? placeholder ?? t('Escolher tópico')}</span>
         <ChevronDown size={14} className="topic-trigger__chev" />
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} className="topic-popover">
         <div className="target-popover__search">
           <Search size={15} />
-          <input autoFocus placeholder="Buscar tópico…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" title="Recarregar tópicos" onClick={() => load(true)}>
+          <input autoFocus placeholder={t('Buscar tópico…')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" title={t('Recarregar tópicos')} onClick={() => load(true)}>
             {loading ? <Spinner size={14} /> : <RefreshCw size={14} />}
           </button>
         </div>
         <div className="topic-popover__list">
           {loading && !topics && (
             <div className="target-popover__empty">
-              <Spinner size={16} /> Carregando tópicos…
+              <Spinner size={16} /> {t('Carregando tópicos…')}
             </div>
           )}
           {error && (
             <div className="topic-popover__error">
               <AlertCircle size={15} /> {error}
               <button type="button" className="link-btn" onClick={() => load(true)}>
-                Tentar de novo
+                {t('Tentar de novo')}
               </button>
             </div>
           )}
@@ -116,19 +117,19 @@ export function TopicSelect({
               <span className="target-option__check">{!value && <Check size={12} strokeWidth={3} />}</span>
             </button>
           )}
-          {topics && !list.length && !error && <div className="target-popover__empty">Nenhum tópico encontrado.</div>}
-          {list.map((t) => {
-            const on = value?.id === t.id
+          {topics && !list.length && !error && <div className="target-popover__empty">{t('Nenhum tópico encontrado.')}</div>}
+          {list.map((tp) => {
+            const on = value?.id === tp.id
             return (
-              <button key={t.id} type="button" className={clsx('topic-option', on && 'is-on')} onClick={() => pick({ id: t.id, title: t.title })}>
-                <span className="topic-option__icon" style={{ color: topicColor(t) }}>
+              <button key={tp.id} type="button" className={clsx('topic-option', on && 'is-on')} onClick={() => pick({ id: tp.id, title: tp.title })}>
+                <span className="topic-option__icon" style={{ color: topicColor(tp) }}>
                   <Hash size={14} />
                 </span>
-                <span className="grow truncate">{t.title}</span>
-                {t.pinned && <Pin size={12} className="subtle" />}
-                {t.closed && (
-                  <span className="topic-option__closed" title="Tópico fechado: só admins podem postar">
-                    <Lock size={11} /> fechado
+                <span className="grow truncate">{tp.title}</span>
+                {tp.pinned && <Pin size={12} className="subtle" />}
+                {tp.closed && (
+                  <span className="topic-option__closed" title={t('Tópico fechado: só admins podem postar')}>
+                    <Lock size={11} /> {t('fechado')}
                   </span>
                 )}
                 <span className="target-option__check">{on && <Check size={12} strokeWidth={3} />}</span>
@@ -159,7 +160,7 @@ export function TopicRows({
       <div className="topic-rows__head">
         <MessagesSquare size={14} />
         <span>
-          {chats.length === 1 ? 'Este grupo usa tópicos.' : `${chats.length} grupos usam tópicos.`} Escolha em qual tópico o post vai entrar.
+          {tn(chats.length, 'Este grupo usa tópicos.', '{n} grupos usam tópicos.')} {t('Escolha em qual tópico o post vai entrar.')}
         </span>
       </div>
       {chats.map((c) => {
@@ -169,7 +170,7 @@ export function TopicRows({
             <ChatAvatar id={c.id} title={c.title} kind={c.kind} size={26} />
             <span className="topic-row__title truncate">{c.title}</span>
             <div className="topic-row__select">
-              <TopicSelect chatId={c.id} value={value[c.id] ?? null} onChange={(t) => onChange(c.id, t)} invalid={touched && missing} />
+              <TopicSelect chatId={c.id} value={value[c.id] ?? null} onChange={(tp) => onChange(c.id, tp)} invalid={touched && missing} />
             </div>
           </div>
         )

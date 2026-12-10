@@ -17,6 +17,7 @@ import { PostCard } from '@/components/posts/PostCard'
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { EmptyState, PageHeader } from '@/components/ui/Misc'
+import { getLang, t } from '@shared/i18n'
 import { fmt } from '@/lib/format'
 import { snippet } from '@/lib/markup'
 import { useApp } from '@/store/app'
@@ -67,9 +68,9 @@ export function QueuePage() {
     if (!focusId) return
     const p = byId[focusId]
     if (p) {
-      const t =
+      const found =
         (Object.keys(TAB_STATUSES) as (keyof typeof TAB_STATUSES)[]).find((k) => TAB_STATUSES[k]?.includes(p.status)) ?? 'all'
-      setTab(t)
+      setTab(found)
     }
     setHighlight(focusId)
     const timer = setTimeout(() => {
@@ -86,9 +87,9 @@ export function QueuePage() {
   const all = useMemo(() => Object.values(byId), [byId])
   const counts = useMemo(() => {
     const c = { drafts: drafts.length, templates: templates.length } as Record<Tab, number>
-    for (const t of Object.keys(TAB_STATUSES) as (keyof typeof TAB_STATUSES)[]) {
-      const st = TAB_STATUSES[t]
-      c[t] = st ? all.filter((p) => st.includes(p.status)).length : all.length
+    for (const k of Object.keys(TAB_STATUSES) as (keyof typeof TAB_STATUSES)[]) {
+      const st = TAB_STATUSES[k]
+      c[k] = st ? all.filter((p) => st.includes(p.status)).length : all.length
     }
     return c
   }, [all, drafts.length, templates.length])
@@ -107,7 +108,7 @@ export function QueuePage() {
   const templateList = useMemo(() => {
     const term = q.trim().toLowerCase()
     if (!term) return templates
-    return templates.filter((t) => t.name.toLowerCase().includes(term) || snippet(t.source, 100_000).toLowerCase().includes(term))
+    return templates.filter((tpl) => tpl.name.toLowerCase().includes(term) || snippet(tpl.source, 100_000).toLowerCase().includes(term))
   }, [templates, q])
 
   const list = useMemo(() => {
@@ -120,7 +121,7 @@ export function QueuePage() {
         (!term ||
           p.source.toLowerCase().includes(term) ||
           (p.note ?? '').toLowerCase().includes(term) ||
-          p.targets.some((t) => t.chatTitle.toLowerCase().includes(term)) ||
+          p.targets.some((x) => x.chatTitle.toLowerCase().includes(term)) ||
           String(p.id) === term.replace('#', ''))
     )
     return sortBySendAt(filtered, tab === 'upcoming' ? 'asc' : 'desc')
@@ -201,11 +202,11 @@ export function QueuePage() {
     <div className={clsx('page', selectedIds.length > 0 && 'has-bulk')}>
       <PageHeader
         icon={<ListChecks size={22} />}
-        title="Postagens"
-        subtitle="Acompanhe, edite e gerencie tudo o que foi e será publicado."
+        title={t('Postagens')}
+        subtitle={t('Acompanhe, edite e gerencie tudo o que foi e será publicado.')}
         actions={
           <Button variant="primary" icon={<PenSquare size={15} />} onClick={() => navigate('composer')}>
-            Novo post
+            {t('Novo post')}
           </Button>
         }
       />
@@ -216,13 +217,13 @@ export function QueuePage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'upcoming', label: 'Na fila', count: counts.upcoming },
-            { value: 'drafts', label: 'Rascunhos', count: counts.drafts },
-            { value: 'templates', label: 'Modelos', icon: <Star size={13} />, count: counts.templates },
-            { value: 'published', label: 'Publicados', count: counts.published },
-            { value: 'problems', label: 'Atenção', count: counts.problems },
-            { value: 'closed', label: 'Encerrados', count: counts.closed },
-            { value: 'all', label: 'Todos' }
+            { value: 'upcoming', label: t('Na fila'), count: counts.upcoming },
+            { value: 'drafts', label: t('Rascunhos'), count: counts.drafts },
+            { value: 'templates', label: t('Modelos'), icon: <Star size={13} />, count: counts.templates },
+            { value: 'published', label: t('Publicados'), count: counts.published },
+            { value: 'problems', label: t('Atenção'), count: counts.problems },
+            { value: 'closed', label: t('Encerrados'), count: counts.closed },
+            { value: 'all', label: t('Todos') }
           ]}
         />
         <div className="grow" />
@@ -231,15 +232,15 @@ export function QueuePage() {
           icon={<CheckSquare size={15} />}
           disabled={!selecting && visibleIds.length === 0}
           onClick={() => (selecting ? exitSelecting() : setSelecting(true))}
-          title="Selecionar vários (Ctrl+A marca todos, Shift+clique marca um intervalo)"
+          title={t('Selecionar vários (Ctrl+A marca todos, Shift+clique marca um intervalo)')}
         >
-          {selecting ? 'Concluir seleção' : 'Selecionar'}
+          {selecting ? t('Concluir seleção') : t('Selecionar')}
         </Button>
         <div className="search">
           <Search size={15} />
-          <input placeholder={tab === 'drafts' ? 'Buscar nos rascunhos' : tab === 'templates' ? 'Buscar nos modelos' : 'Buscar texto, canal ou #id'} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder={tab === 'drafts' ? t('Buscar nos rascunhos') : tab === 'templates' ? t('Buscar nos modelos') : t('Buscar texto, canal ou #id')} value={q} onChange={(e) => setQ(e.target.value)} />
           {q && (
-            <button onClick={() => setQ('')} aria-label="Limpar busca">
+            <button onClick={() => setQ('')} aria-label={t('Limpar busca')}>
               <X size={14} />
             </button>
           )}
@@ -250,21 +251,21 @@ export function QueuePage() {
         templateList.length === 0 ? (
           <EmptyState
             icon={<Star size={26} />}
-            title={q ? 'Nenhum modelo encontrado' : 'Nenhum modelo ainda'}
+            title={q ? t('Nenhum modelo encontrado') : t('Nenhum modelo ainda')}
             description={
               q
-                ? 'Tente outro termo de busca.'
-                : 'Salve anúncios e posts que você repete (texto + imagens) como modelo: no menu “⋯” de qualquer post ou rascunho, ou pelo botão “Salvar como modelo” no compositor.'
+                ? t('Tente outro termo de busca.')
+                : t('Salve anúncios e posts que você repete (texto + imagens) como modelo: no menu “⋯” de qualquer post ou rascunho, ou pelo botão “Salvar como modelo” no compositor.')
             }
           />
         ) : (
           <div className="post-list">
             <p className="draft-list__hint">
-              <Star size={14} /> Clique em “Usar modelo” para abrir um post novo já preenchido. O modelo nunca é alterado ao publicar.
+              <Star size={14} /> {t('Clique em “Usar modelo” para abrir um post novo já preenchido. O modelo nunca é alterado ao publicar.')}
             </p>
             <AnimatePresence initial={false}>
-              {templateList.map((t) => (
-                <TemplateCard key={t.id} template={t} />
+              {templateList.map((tpl) => (
+                <TemplateCard key={tpl.id} template={tpl} />
               ))}
             </AnimatePresence>
           </div>
@@ -273,16 +274,16 @@ export function QueuePage() {
         draftList.length === 0 ? (
           <EmptyState
             icon={<FilePen size={26} />}
-            title={q ? 'Nenhum rascunho encontrado' : 'Nenhum rascunho'}
+            title={q ? t('Nenhum rascunho encontrado') : t('Nenhum rascunho')}
             description={
               q
-                ? 'Tente outro termo de busca.'
-                : 'Tudo o que você escreve no compositor é salvo aqui automaticamente, mesmo se o app fechar. Continue de onde parou quando quiser.'
+                ? t('Tente outro termo de busca.')
+                : t('Tudo o que você escreve no compositor é salvo aqui automaticamente, mesmo se o app fechar. Continue de onde parou quando quiser.')
             }
             action={
               !q ? (
                 <Button variant="primary" icon={<PenSquare size={15} />} onClick={() => navigate('composer')}>
-                  Escrever um post
+                  {t('Escrever um post')}
                 </Button>
               ) : undefined
             }
@@ -290,8 +291,8 @@ export function QueuePage() {
         ) : (
           <div className="post-list draft-list">
             <p className="draft-list__hint">
-              <FilePen size={14} /> Salvos automaticamente neste computador, do mais recente para o mais antigo. Clique em
-              “Continuar” para retomar.
+              <FilePen size={14} />{' '}
+              {t('Salvos automaticamente neste computador, do mais recente para o mais antigo. Clique em “Continuar” para retomar.')}
             </p>
             <AnimatePresence initial={false}>
               {draftList.map((d) => (
@@ -303,12 +304,12 @@ export function QueuePage() {
       ) : list.length === 0 ? (
         <EmptyState
           icon={<Inbox size={26} />}
-          title={q ? 'Nada encontrado' : 'Nada por aqui'}
-          description={q ? 'Tente outro termo de busca.' : 'Quando houver posts nesta categoria, eles aparecem aqui.'}
+          title={q ? t('Nada encontrado') : t('Nada por aqui')}
+          description={q ? t('Tente outro termo de busca.') : t('Quando houver posts nesta categoria, eles aparecem aqui.')}
           action={
             !q && tab === 'upcoming' ? (
               <Button variant="primary" icon={<PenSquare size={15} />} onClick={() => navigate('composer')}>
-                Agendar um post
+                {t('Agendar um post')}
               </Button>
             ) : undefined
           }
@@ -321,13 +322,13 @@ export function QueuePage() {
                 <h4 className="day-group__title">
                   {selecting && (
                     <SelectCheck
-                      label="Selecionar o dia"
+                      label={t('Selecionar o dia')}
                       checked={g.items.every((p) => sel.has(p.id))}
                       partial={g.items.some((p) => sel.has(p.id)) && !g.items.every((p) => sel.has(p.id))}
                       onClick={() => toggleMany(g.items.map((p) => p.id))}
                     />
                   )}
-                  <span>{fmt(g.day, "EEEE, d 'de' MMMM")}</span>
+                  <span>{fmt(g.day, getLang() === 'en' ? 'EEEE, MMMM d' : "EEEE, d 'de' MMMM")}</span>
                   <span className="day-group__count">{g.items.length}</span>
                 </h4>
                 <div className="post-list">

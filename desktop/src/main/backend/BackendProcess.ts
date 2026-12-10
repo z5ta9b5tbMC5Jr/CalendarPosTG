@@ -11,6 +11,8 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { app } from 'electron'
+import { resolveLang, t } from '@shared/i18n'
 import type { BackendState, RpcErrorShape } from '@shared/types'
 import { resolveBackend } from './resolve'
 
@@ -68,7 +70,9 @@ export class BackendProcess extends EventEmitter {
       TEMP: process.env.TEMP,
       TMP: process.env.TMP,
       TMPDIR: process.env.TMPDIR,
-      LANG: process.env.LANG
+      LANG: process.env.LANG,
+      // Idioma do sistema, para as mensagens do serviço interno quando a preferência é "Sistema"
+      CALENDARPOS_SYSTEM_LANG: resolveLang(null, app.getPreferredSystemLanguages())
     }
 
     const child = spawn(command, args, { cwd, env, stdio: 'pipe', windowsHide: true, shell: false })
@@ -99,7 +103,7 @@ export class BackendProcess extends EventEmitter {
       const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : ''
       if (FATAL_INIT_ERRORS.has(code)) {
         // Reiniciar não resolve: para e mostra o motivo ao usuário (os dados ficam intactos)
-        this.fatalError = String((err as { message?: unknown }).message ?? 'Falha ao abrir os dados.')
+        this.fatalError = String((err as { message?: unknown }).message ?? t('Falha ao abrir os dados.'))
         this.stopping = true
         child.kill()
         this.setState('failed')
@@ -151,7 +155,7 @@ export class BackendProcess extends EventEmitter {
     this.child = null
     for (const [, p] of this.pending) {
       clearTimeout(p.timer)
-      p.reject({ code: 'backend_exited', message: 'O serviço interno foi reiniciado. Tente novamente.' })
+      p.reject({ code: 'backend_exited', message: t('O serviço interno foi reiniciado. Tente novamente.') })
     }
     this.pending.clear()
     if (this.stopping) return
@@ -170,13 +174,13 @@ export class BackendProcess extends EventEmitter {
     return new Promise<T>((resolve, reject) => {
       const child = this.child
       if (!child || !child.stdin.writable) {
-        reject({ code: 'backend_unavailable', message: 'Serviço interno indisponível no momento.' })
+        reject({ code: 'backend_unavailable', message: t('Serviço interno indisponível no momento.') })
         return
       }
       const id = this.nextId++
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject({ code: 'timeout', message: 'A operação demorou demais. Tente novamente.' })
+        reject({ code: 'timeout', message: t('A operação demorou demais. Tente novamente.') })
       }, timeoutMs)
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer })
       child.stdin.write(JSON.stringify({ id, method, params: params ?? {} }) + '\n')

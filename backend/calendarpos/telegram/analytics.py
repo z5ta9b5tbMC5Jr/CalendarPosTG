@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 from telethon.tl import functions
 from telethon.tl import types as tl
 
+from ..i18n import _
 from ..rpc.errors import RpcError
 from ..storage.repositories import T_DELETE_FAILED, T_SENT, ChatsRepo, PostsRepo
 from .errors import translate
@@ -89,7 +90,7 @@ class PostAnalyticsService:
     async def overview(self, post_id: int, refresh: bool = False) -> dict[str, Any]:
         row = self.posts.get_row(post_id)
         if row is None:
-            raise RpcError("not_found", "Post não encontrado.")
+            raise RpcError("not_found", _("Post não encontrado."))
         hit = self._cache.get(post_id)
         if hit and not refresh and time.monotonic() - hit[0] < CACHE_TTL:
             return hit[1]
@@ -147,7 +148,7 @@ class PostAnalyticsService:
         }
         if t["status"] not in LIVE:
             deleted = t["status"] == "deleted"
-            base["error"] = "Post apagado deste destino." if deleted else "Não publicado neste destino."
+            base["error"] = _("Post apagado deste destino.") if deleted else _("Não publicado neste destino.")
             return base
         client = self.telegram._require_ready()
         try:
@@ -162,7 +163,7 @@ class PostAnalyticsService:
             return base
         msgs = [m for m in (msgs if isinstance(msgs, list) else [msgs]) if m is not None]
         if not msgs:
-            base["error"] = "A mensagem não existe mais (foi apagada no Telegram)."
+            base["error"] = _("A mensagem não existe mais (foi apagada no Telegram).")
             return base
         # Álbum: cada imagem é uma mensagem. Visualizações são iguais; o resto é somado.
         views = [m.views for m in msgs if m.views is not None]
@@ -194,7 +195,7 @@ class PostAnalyticsService:
         target = next((t for t in self.posts.target_rows(post_id) if t["chat_id"] == chat_id), None)
         chat = self.chats.get_row(chat_id)
         if target is None or chat is None:
-            raise RpcError("not_found", "Destino não encontrado neste post.")
+            raise RpcError("not_found", _("Destino não encontrado neste post."))
         ids = json.loads(target["message_ids"] or "[]")
         out: dict[str, Any] = {
             "postId": post_id,
@@ -205,15 +206,15 @@ class PostAnalyticsService:
             "reason": None,
         }
         if chat["kind"] != "channel":
-            out["reason"] = "O Telegram só mostra estatísticas detalhadas de canais."
+            out["reason"] = _("O Telegram só mostra estatísticas detalhadas de canais.")
         elif target["status"] not in LIVE or not ids:
-            out["reason"] = "Este post não está mais publicado neste canal."
+            out["reason"] = _("Este post não está mais publicado neste canal.")
         else:
             peer = self.telegram._input_peer(chat_id)
             channel = tl.InputChannel(channel_id=peer.channel_id, access_hash=peer.access_hash)
             can, dc = await self._stats_access(client, channel)
             if not can:
-                out["reason"] = (
+                out["reason"] = _(
                     "O Telegram ainda não liberou estatísticas para este canal "
                     "(costuma exigir um número mínimo de inscritos e ser administrador)."
                 )
@@ -235,7 +236,7 @@ class PostAnalyticsService:
                 except Exception as exc:  # noqa: BLE001
                     log.info("Gráfico indisponível: %s", type(exc).__name__)
                 if out["publicForwards"] is None and not out["graph"]:
-                    out["reason"] = "O Telegram não retornou estatísticas deste post agora. Tente mais tarde."
+                    out["reason"] = _("O Telegram não retornou estatísticas deste post agora. Tente mais tarde.")
         self._detail[key] = (time.monotonic(), out)
         return out
 
@@ -264,7 +265,7 @@ class PostAnalyticsService:
             await client._return_exported_sender(sender)
 
     async def _graph(self, client: Any, dc: int | None, graph: Any) -> list[list[float]]:
-        for _ in range(2):
+        for _attempt in range(2):
             if isinstance(graph, tl.StatsGraphAsync):
                 graph = await self._stats_call(client, dc, functions.stats.LoadAsyncGraphRequest(graph.token))
                 continue

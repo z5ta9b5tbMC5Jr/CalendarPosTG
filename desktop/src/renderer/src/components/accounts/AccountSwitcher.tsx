@@ -14,22 +14,23 @@ import { errorMessage } from '@/lib/rpc'
 import { useAccounts, accountName } from '@/store/accounts'
 import { useApp } from '@/store/app'
 import { toast } from '@/store/toasts'
+import { t, tn } from '@shared/i18n'
 
 export function AccountAvatar({ account, size = 34 }: { account: AccountInfo; size?: number }) {
   const u = account.user
-  return <Avatar src={u?.avatar ?? null} title={u ? `${u.firstName} ${u.lastName}` : `Conta ${account.id}`} seed={u?.id ?? account.id} size={size} />
+  return <Avatar src={u?.avatar ?? null} title={u ? `${u.firstName} ${u.lastName}` : t('Conta {id}', { id: account.id })} seed={u?.id ?? account.id} size={size} />
 }
 
 const stateLabel = (a: AccountInfo): string =>
   a.state === 'ready'
     ? a.user?.username
       ? `@${a.user.username}`
-      : 'Conectada'
+      : t('Conectada')
     : a.state === 'connecting'
-      ? 'Conectando…'
+      ? t('Conectando…')
       : a.state === 'offline'
-        ? 'Offline'
-        : 'Não conectada'
+        ? t('Offline')
+        : t('Não conectada')
 
 /** Cartão do usuário na barra lateral: troca rápida entre as contas */
 export function AccountSwitcher({ online, sub }: { online: boolean; sub: string }) {
@@ -52,14 +53,14 @@ export function AccountSwitcher({ online, sub }: { online: boolean; sub: string 
     try {
       await fn()
     } catch (err) {
-      toast.error('Não foi possível trocar de conta', errorMessage(err))
+      toast.error(t('Não foi possível trocar de conta'), errorMessage(err))
       setBusy(null)
     }
   }
 
   return (
     <>
-      <button ref={anchor} type="button" className={clsx('sidebar__user', 'sidebar__user--btn', open && 'is-open')} onClick={toggle} title="Trocar de conta">
+      <button ref={anchor} type="button" className={clsx('sidebar__user', 'sidebar__user--btn', open && 'is-open')} onClick={toggle} title={t('Trocar de conta')}>
         <span className="sidebar__avatar">
           <Avatar src={user.avatar} title={`${user.firstName} ${user.lastName}`} seed={user.id} size={34} />
           <span className={clsx('status-dot', online ? 'is-online' : 'is-offline')} />
@@ -74,7 +75,7 @@ export function AccountSwitcher({ online, sub }: { online: boolean; sub: string 
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} placement="top-start" className="account-popover">
         <div className="account-popover__head">
-          Contas{' '}
+          {t('Contas')}{' '}
           <span>
             {list.length || 1}/{max}
           </span>
@@ -98,7 +99,7 @@ export function AccountSwitcher({ online, sub }: { online: boolean; sub: string 
                   <b className="truncate">{accountName(a)}</b>
                   <span className="truncate">
                     {stateLabel(a)}
-                    {a.scheduled > 0 && ` · ${a.scheduled} agendado(s)`}
+                    {a.scheduled > 0 && ` · ${tn(a.scheduled, '{n} agendado', '{n} agendados')}`}
                   </span>
                 </span>
                 {busy === a.id ? <Loader2 size={15} className="spin" /> : a.active && <Check size={16} className="account-option__check" />}
@@ -111,11 +112,11 @@ export function AccountSwitcher({ online, sub }: { online: boolean; sub: string 
             type="button"
             className="account-popover__action"
             disabled={busy !== null || list.length >= max}
-            title={list.length >= max ? `Limite de ${max} contas por segurança` : undefined}
+            title={list.length >= max ? t('Limite de {max} contas por segurança', { max }) : undefined}
             onClick={() => void run('add', add)}
           >
             {busy === 'add' ? <Loader2 size={15} className="spin" /> : <Plus size={15} />}
-            {list.length >= max ? `Limite de ${max} contas atingido` : 'Adicionar conta'}
+            {list.length >= max ? t('Limite de {max} contas atingido', { max }) : t('Adicionar conta')}
           </button>
           <button
             type="button"
@@ -125,7 +126,7 @@ export function AccountSwitcher({ online, sub }: { online: boolean; sub: string 
               navigate('settings')
             }}
           >
-            <Settings2 size={15} /> Gerenciar contas
+            <Settings2 size={15} /> {t('Gerenciar contas')}
           </button>
         </div>
       </Popover>

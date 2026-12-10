@@ -7,6 +7,7 @@ import { motion } from 'motion/react'
 import { Copy, ImageIcon, MoreHorizontal, PenLine, Repeat2, Rocket, Star, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Template } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { MediaThumb } from '@/components/posts/MediaThumb'
 import { AvatarStack } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -51,24 +52,24 @@ export function TemplateCard({ template }: { template: Template }) {
       await rename(template.id, name.trim())
     } catch (err) {
       setName(template.name)
-      toast.error('Não foi possível renomear', errorMessage(err))
+      toast.error(t('Não foi possível renomear'), errorMessage(err))
     }
   }
 
   const askRemove = async (): Promise<void> => {
     const ok = await confirm({
-      title: `Excluir o modelo "${template.name}"?`,
-      description: 'O modelo e as imagens dele saem do app. Posts já criados a partir dele não mudam.',
-      confirmLabel: 'Excluir modelo',
+      title: t('Excluir o modelo "{name}"?', { name: template.name }),
+      description: t('O modelo e as imagens dele saem do app. Posts já criados a partir dele não mudam.'),
+      confirmLabel: t('Excluir modelo'),
       danger: true,
       level: 'single'
     })
     if (!ok) return
     try {
       await remove(template.id)
-      toast.success('Modelo excluído')
+      toast.success(t('Modelo excluído'))
     } catch (err) {
-      toast.error('Não foi possível excluir', errorMessage(err))
+      toast.error(t('Não foi possível excluir'), errorMessage(err))
     }
   }
 
@@ -92,7 +93,7 @@ export function TemplateCard({ template }: { template: Template }) {
       <div className="post-card__body">
         <div className="post-card__top">
           <span className="template-badge">
-            <Star size={12} fill="currentColor" /> Modelo
+            <Star size={12} fill="currentColor" /> {t('Modelo')}
           </span>
           {editing ? (
             <input
@@ -111,15 +112,15 @@ export function TemplateCard({ template }: { template: Template }) {
               }}
             />
           ) : (
-            <b className="template-name truncate" title="Duplo clique no card para usar">
+            <b className="template-name truncate" title={t('Duplo clique no card para usar')}>
               {template.name}
             </b>
           )}
           <div className="grow" />
           <Button size="sm" variant="soft" icon={<Rocket size={14} />} loading={busy} onClick={() => void go()}>
-            Usar modelo
+            {t('Usar modelo')}
           </Button>
-          <IconButton ref={menuRef} label="Mais ações" size="sm" onClick={() => setMenuOpen((o) => !o)}>
+          <IconButton ref={menuRef} label={t('Mais ações')} size="sm" onClick={() => setMenuOpen((o) => !o)}>
             <MoreHorizontal size={16} />
           </IconButton>
           <Menu
@@ -127,14 +128,14 @@ export function TemplateCard({ template }: { template: Template }) {
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
             items={[
-              { label: 'Usar modelo', icon: <Rocket size={15} />, onSelect: () => void go() },
-              { label: 'Renomear', icon: <PenLine size={15} />, onSelect: () => setEditing(true) },
+              { label: t('Usar modelo'), icon: <Rocket size={15} />, onSelect: () => void go() },
+              { label: t('Renomear'), icon: <PenLine size={15} />, onSelect: () => setEditing(true) },
               {
-                label: 'Duplicar modelo',
+                label: t('Duplicar modelo'),
                 icon: <Repeat2 size={15} />,
                 onSelect: () =>
                   ask({
-                    suggestedName: `${template.name} (cópia)`,
+                    suggestedName: t('{name} (cópia)', { name: template.name }),
                     source: template.source,
                     options: template.options,
                     note: template.note,
@@ -144,29 +145,29 @@ export function TemplateCard({ template }: { template: Template }) {
                   })
               },
               {
-                label: 'Copiar texto',
+                label: t('Copiar texto'),
                 icon: <Copy size={15} />,
                 disabled: !template.source,
                 onSelect: () =>
                   void navigator.clipboard.writeText(template.source).then(
-                    () => toast.success('Texto copiado'),
-                    () => toast.error('Não foi possível copiar')
+                    () => toast.success(t('Texto copiado')),
+                    () => toast.error(t('Não foi possível copiar'))
                   )
               },
               'separator',
-              { label: 'Excluir modelo', icon: <Trash2 size={15} />, danger: true, onSelect: () => void askRemove() }
+              { label: t('Excluir modelo'), icon: <Trash2 size={15} />, danger: true, onSelect: () => void askRemove() }
             ]}
           />
         </div>
-        <p className={text ? 'post-card__text' : 'post-card__text subtle'}>{text || 'Somente imagem'}</p>
+        <p className={text ? 'post-card__text' : 'post-card__text subtle'}>{text || t('Somente imagem')}</p>
         <div className="post-card__meta">
           {targets.length > 0 ? (
             <span className="row" style={{ gap: 6 }}>
               <AvatarStack items={targets} size={22} />
-              <span className="post-card__targets truncate">{targets.length === 1 ? targets[0].title : `${targets.length} destinos`}</span>
+              <span className="post-card__targets truncate">{targets.length === 1 ? targets[0].title : tn(targets.length, '{n} destino', '{n} destinos')}</span>
             </span>
           ) : (
-            <span className="subtle">Destinos escolhidos a cada uso</span>
+            <span className="subtle">{t('Destinos escolhidos a cada uso')}</span>
           )}
           <div className="grow" />
           {template.media.length > 0 && (
@@ -174,9 +175,11 @@ export function TemplateCard({ template }: { template: Template }) {
               <ImageIcon size={13} /> {template.media.length}
             </span>
           )}
-          <span className="post-card__time" title="Vezes usado">
+          <span className="post-card__time" title={t('Vezes usado')}>
             <Repeat2 size={13} />
-            {template.useCount ? `usado ${template.useCount}x · ${relative(template.lastUsedAt as string)}` : 'nunca usado'}
+            {template.useCount
+              ? t('usado {count}x · {when}', { count: template.useCount, when: relative(template.lastUsedAt as string) })
+              : t('nunca usado')}
           </span>
         </div>
       </div>

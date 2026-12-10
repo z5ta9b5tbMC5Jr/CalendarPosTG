@@ -24,6 +24,7 @@ import electronUpdater, { type ProgressInfo, type UpdateInfo } from 'electron-up
 import { RELEASES_URL, REPO_NAME, REPO_OWNER } from '@shared/meta'
 import type { UpdateStatus } from '@shared/types'
 import type { BackendProcess } from './backend/BackendProcess'
+import { t } from '@shared/i18n'
 
 const { autoUpdater } = electronUpdater
 
@@ -42,7 +43,7 @@ export interface UpdaterDeps {
 
 /** Modo de dev: não consulta nada (a versão do package.json não é uma versão publicada). */
 function devReason(): string | null {
-  return app.isPackaged ? null : 'As atualizações funcionam apenas no app instalado (não no modo de desenvolvimento).'
+  return app.isPackaged ? null : t('As atualizações funcionam apenas no app instalado (não no modo de desenvolvimento).')
 }
 
 /**
@@ -50,10 +51,10 @@ function devReason(): string | null {
  * (consultando as Releases do GitHub) e pede ao usuário para baixá-la pelo repositório.
  */
 function manualReason(): string | null {
-  if (process.env.PORTABLE_EXECUTABLE_DIR) return 'A versão portátil não se atualiza sozinha.'
-  if (process.platform === 'linux' && !process.env.APPIMAGE) return 'Instalações .deb não se atualizam sozinhas.'
+  if (process.env.PORTABLE_EXECUTABLE_DIR) return t('A versão portátil não se atualiza sozinha.')
+  if (process.platform === 'linux' && !process.env.APPIMAGE) return t('Instalações .deb não se atualizam sozinhas.')
   // O atualizador do macOS exige app assinado pela Apple; enquanto não houver, é manual
-  if (process.platform === 'darwin') return 'No macOS, a nova versão é instalada manualmente.'
+  if (process.platform === 'darwin') return t('No macOS, a nova versão é instalada manualmente.')
   return null
 }
 
@@ -181,8 +182,8 @@ export class Updater {
       if (this.deps.autoDownload()) void this.download()
       else
         this.deps.notify(
-          `Nova versão ${info.version} disponível`,
-          `Você está usando a versão ${this.status.currentVersion}. Atualize para receber as correções e novidades.`
+          t('Nova versão {version} disponível', { version: info.version }),
+          t('Você está usando a versão {current}. Atualize para receber as correções e novidades.', { current: this.status.currentVersion })
         )
     })
     autoUpdater.on('download-progress', (p: ProgressInfo) =>
@@ -191,8 +192,8 @@ export class Updater {
     autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
       this.set({ state: 'downloaded', percent: 100, version: info.version })
       this.deps.notify(
-        `Atualização ${info.version} pronta`,
-        'Será instalada ao reiniciar o CalendarPosTG. Seus posts, rascunhos e sua conta continuam intactos.'
+        t('Atualização {version} pronta', { version: info.version }),
+        t('Será instalada ao reiniciar o CalendarPosTG. Seus posts, rascunhos e sua conta continuam intactos.')
       )
     })
     autoUpdater.on('error', (err: Error) => {
@@ -228,8 +229,8 @@ export class Updater {
         })
         if (!already) {
           this.deps.notify(
-            `Nova versão ${version} disponível`,
-            `Você está usando a versão ${this.status.currentVersion}. Baixe a atualização no GitHub.`
+            t('Nova versão {version} disponível', { version }),
+            t('Você está usando a versão {current}. Baixe a atualização no GitHub.', { current: this.status.currentVersion })
           )
         }
       } else if (!fallback) {
@@ -297,10 +298,10 @@ export class Updater {
 function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
   if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|net::/i.test(msg)) {
-    return 'Sem conexão com o GitHub. Tentaremos de novo mais tarde.'
+    return t('Sem conexão com o GitHub. Tentaremos de novo mais tarde.')
   }
-  if (/404|Cannot find latest/i.test(msg)) return 'Nenhuma versão publicada encontrada ainda.'
-  if (/sha512|checksum/i.test(msg)) return 'O arquivo baixado não passou na verificação de integridade e foi descartado.'
-  if (/rate limit|403/i.test(msg)) return 'Limite de consultas ao GitHub atingido. Tentaremos de novo mais tarde.'
-  return 'Não foi possível verificar ou baixar a atualização agora.'
+  if (/404|Cannot find latest/i.test(msg)) return t('Nenhuma versão publicada encontrada ainda.')
+  if (/sha512|checksum/i.test(msg)) return t('O arquivo baixado não passou na verificação de integridade e foi descartado.')
+  if (/rate limit|403/i.test(msg)) return t('Limite de consultas ao GitHub atingido. Tentaremos de novo mais tarde.')
+  return t('Não foi possível verificar ou baixar a atualização agora.')
 }

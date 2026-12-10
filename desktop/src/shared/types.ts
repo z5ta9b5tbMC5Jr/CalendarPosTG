@@ -249,6 +249,8 @@ export type ThemeMode = 'dark' | 'light' | 'system'
 export type Accent = 'violet' | 'blue' | 'emerald' | 'rose' | 'amber' | 'cyan'
 export type ConfirmLevel = 'single' | 'double' | 'triple'
 
+import type { LangPref } from './i18n'
+
 export interface Settings {
   theme: ThemeMode
   accent: Accent
@@ -261,6 +263,8 @@ export interface Settings {
   defaultDisablePreview: boolean
   reduceMotion: boolean
   autoUpdate: boolean
+  /** Idioma da interface: igual ao sistema, português ou inglês */
+  language: LangPref
 }
 
 export interface ActivityEntry {

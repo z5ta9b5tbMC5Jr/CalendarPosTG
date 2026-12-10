@@ -17,7 +17,8 @@ import { BackendProcess } from './backend/BackendProcess'
 import { registerIpc } from './ipc'
 import { loadMasterKey } from './keystore'
 import { hardenBeforeReady, hardenSession } from './security'
-import { createTray } from './tray'
+import { applyTrayTexts, createTray, type TrayActions } from './tray'
+import { resolveLang, setLang } from '@shared/i18n'
 import { Updater } from './updater'
 import { appIconPath, createMainWindow } from './window'
 
@@ -36,6 +37,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let mainWindow: BrowserWindow | null = null
   let tray: Tray | null = null
+  let trayActions: TrayActions | null = null
   let backend: BackendProcess | null = null
   let updater: Updater | null = null
   let quitting = false
@@ -59,11 +61,17 @@ if (!app.requestSingleInstanceLock()) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtStartup, args: ['--hidden'] })
     }
     if (next.theme) nativeTheme.themeSource = next.theme
+    if (next.language !== undefined) {
+      setLang(resolveLang(next.language, app.getPreferredSystemLanguages()))
+      if (tray && trayActions) applyTrayTexts(tray, trayActions)
+    }
   }
 
   app.on('second-instance', showWindow)
 
   app.whenReady().then(async () => {
+    // Idioma do sistema até as Configurações dizerem outro
+    setLang(resolveLang(null, app.getPreferredSystemLanguages()))
     hardenSession(isDev)
     Menu.setApplicationMenu(null)
 
@@ -131,7 +139,7 @@ if (!app.requestSingleInstanceLock()) {
       })
     }
 
-    tray = createTray({
+    trayActions = {
       show: showWindow,
       newPost: () => {
         showWindow()
@@ -146,7 +154,8 @@ if (!app.requestSingleInstanceLock()) {
         quitting = true
         app.quit()
       }
-    })
+    }
+    tray = createTray(trayActions)
 
     await backend.start()
     try {

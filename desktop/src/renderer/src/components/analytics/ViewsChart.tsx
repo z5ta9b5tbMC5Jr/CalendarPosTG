@@ -5,6 +5,7 @@
 
 /** Gráfico de visualizações ao longo do tempo (uma série, com mira e dica ao passar o mouse). */
 import { useMemo, useRef, useState } from 'react'
+import { getLang, intlLocale, t, tn } from '@shared/i18n'
 import { fmt } from '@/lib/format'
 
 const W = 640
@@ -35,7 +36,8 @@ export function ViewsChart({ points }: { points: [number, number][] }) {
     const area = `${line}L${sx(x1).toFixed(1)},${sy(0)}L${sx(x0).toFixed(1)},${sy(0)}Z`
     const ticks = [0, yMax / 2, yMax]
     const span = x1 - x0
-    const xPattern = span > 3 * 86400_000 ? 'dd/MM' : span > 20 * 3600_000 ? 'dd/MM HH:mm' : 'HH:mm'
+    const en = getLang() === 'en'
+    const xPattern = span > 3 * 86400_000 ? (en ? 'MM/dd' : 'dd/MM') : span > 20 * 3600_000 ? (en ? 'MM/dd h:mm a' : 'dd/MM HH:mm') : en ? 'h:mm a' : 'HH:mm'
     const xTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => x0 + f * span)
     return { sx, sy, line, area, ticks, xTicks, xPattern, ih }
   }, [points])
@@ -55,22 +57,22 @@ export function ViewsChart({ points }: { points: [number, number][] }) {
   return (
     <figure className="views-chart">
       <figcaption>
-        <b>Visualizações ao longo do tempo</b>
-        <span className="muted">{total.toLocaleString('pt-BR')} no período do gráfico</span>
+        <b>{t('Visualizações ao longo do tempo')}</b>
+        <span className="muted">{t('{n} no período do gráfico', { n: total.toLocaleString(intlLocale()) })}</span>
       </figcaption>
       <div className="views-chart__wrap">
-        <svg ref={svg} viewBox={`0 0 ${W} ${H}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label="Gráfico de visualizações por período">
-          {g.ticks.map((t) => (
-            <g key={t}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={g.sy(t)} y2={g.sy(t)} className="views-chart__grid" />
-              <text x={PAD.left - 8} y={g.sy(t) + 4} textAnchor="end" className="views-chart__axis">
-                {t >= 1000 ? `${+(t / 1000).toFixed(1)} mil` : Math.round(t)}
+        <svg ref={svg} viewBox={`0 0 ${W} ${H}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={t('Gráfico de visualizações por período')}>
+          {g.ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={PAD.left} x2={W - PAD.right} y1={g.sy(tick)} y2={g.sy(tick)} className="views-chart__grid" />
+              <text x={PAD.left - 8} y={g.sy(tick) + 4} textAnchor="end" className="views-chart__axis">
+                {tick >= 1000 ? t('{n} mil', { n: +(tick / 1000).toFixed(1) }) : Math.round(tick)}
               </text>
             </g>
           ))}
-          {g.xTicks.map((t, i) => (
-            <text key={i} x={g.sx(t)} y={H - 6} textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'} className="views-chart__axis">
-              {fmt(new Date(t), g.xPattern)}
+          {g.xTicks.map((tick, i) => (
+            <text key={i} x={g.sx(tick)} y={H - 6} textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'} className="views-chart__axis">
+              {fmt(new Date(tick), g.xPattern)}
             </text>
           ))}
           <path d={g.area} className="views-chart__area" />
@@ -84,8 +86,8 @@ export function ViewsChart({ points }: { points: [number, number][] }) {
         </svg>
         {hp && (
           <div className="views-chart__tip" style={{ left: `${(g.sx(hp[0]) / W) * 100}%`, top: `${(g.sy(hp[1]) / H) * 100}%` }}>
-            <b>{hp[1].toLocaleString('pt-BR')}</b> visualizações
-            <span>{fmt(new Date(hp[0]), "d 'de' MMM, HH:mm")}</span>
+            <b>{hp[1].toLocaleString(intlLocale())}</b> {tn(hp[1], 'visualização', 'visualizações')}
+            <span>{fmt(new Date(hp[0]), getLang() === 'en' ? 'MMM d, h:mm a' : "d 'de' MMM, HH:mm")}</span>
           </div>
         )}
       </div>

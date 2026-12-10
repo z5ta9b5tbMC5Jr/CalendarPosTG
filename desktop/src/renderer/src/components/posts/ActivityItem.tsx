@@ -7,6 +7,7 @@ import clsx from 'clsx'
 import { motion } from 'motion/react'
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react'
 import type { ActivityEntry } from '@shared/types'
+import { getLang } from '@shared/i18n'
 import { fmt, relative } from '@/lib/format'
 
 const ICON = { info: Info, success: CheckCircle2, warning: AlertTriangle, error: XCircle }
@@ -26,7 +27,7 @@ export function ActivityItem({ item, onOpen }: { item: ActivityEntry; onOpen?: (
       </span>
       <div className="grow">
         <div className="activity-item__msg">{item.message}</div>
-        <div className="activity-item__time" title={fmt(item.ts, "dd/MM/yyyy 'às' HH:mm:ss")}>
+        <div className="activity-item__time" title={fmt(item.ts, getLang() === 'en' ? "MM/dd/yyyy 'at' h:mm:ss a" : "dd/MM/yyyy 'às' HH:mm:ss")}>
           {relative(item.ts)}
         </div>
       </div>

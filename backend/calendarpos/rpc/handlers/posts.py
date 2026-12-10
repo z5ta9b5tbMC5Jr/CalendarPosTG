@@ -10,6 +10,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from ...i18n import _
 from ...timeutil import now_iso, parse_iso
 from .. import validation as v
 from ..errors import RpcError, not_found
@@ -95,7 +96,7 @@ def register(d: Dispatcher, ctx: Context) -> None:
                     if mode == "shift":
                         row = ctx.posts.get_row(post_id)
                         if row is None:
-                            raise not_found("Post")
+                            raise not_found(_("Post"))
                         svc.reschedule(post_id, parse_iso(row["send_at"]) + timedelta(minutes=minutes))
                     else:
                         svc.reschedule(post_id, start + timedelta(minutes=interval * i))
@@ -121,13 +122,13 @@ def register(d: Dispatcher, ctx: Context) -> None:
                 failed.append({"id": post_id, "error": err.message})
             except Exception:  # noqa: BLE001 — um post com problema não interrompe os outros
                 log.exception("Falha na ação em lote %s do post %s", action, post_id)
-                failed.append({"id": post_id, "error": "Erro inesperado ao processar este post."})
+                failed.append({"id": post_id, "error": _("Erro inesperado ao processar este post.")})
         return {"done": done, "failed": failed}
 
     async def measure(p: dict[str, Any]) -> Any:
         return svc.preview_length(v.req_str(p, "html", min_len=0, max_len=64 * 1024, strip=False))
 
-    async def stats(_: dict[str, Any]) -> Any:
+    async def stats(_p: dict[str, Any]) -> Any:
         return ctx.posts.stats(now_iso())
 
     async def analytics(p: dict[str, Any]) -> Any:

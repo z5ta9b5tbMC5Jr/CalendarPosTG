@@ -25,6 +25,7 @@ import { useChats } from '@/store/chats'
 import { FOLDER_COLORS, useFolders } from '@/store/folders'
 import { usePosts } from '@/store/posts'
 import { toast } from '@/store/toasts'
+import { t, tn } from '@shared/i18n'
 
 type Filter = 'all' | 'mine' | 'channel' | 'group' | 'fav'
 
@@ -113,9 +114,9 @@ export function ChannelsPage() {
   const refresh = async (): Promise<void> => {
     try {
       await load(true)
-      toast.success('Lista atualizada', 'Canais e grupos sincronizados com o Telegram.')
+      toast.success(t('Lista atualizada'), t('Canais e grupos sincronizados com o Telegram.'))
     } catch (err) {
-      toast.error('Falha ao atualizar', errorMessage(err))
+      toast.error(t('Falha ao atualizar'), errorMessage(err))
     }
   }
 
@@ -123,17 +124,17 @@ export function ChannelsPage() {
     <div className="page">
       <PageHeader
         icon={<Radio size={22} />}
-        title="Canais e grupos"
-        subtitle="Somente chats onde sua conta pode publicar aparecem aqui."
+        title={t('Canais e grupos')}
+        subtitle={t('Somente chats onde sua conta pode publicar aparecem aqui.')}
         actions={
           <Button icon={<RefreshCw size={15} className={refreshing ? 'spin' : undefined} />} onClick={() => void refresh()} disabled={refreshing}>
-            {refreshing ? 'Sincronizando…' : 'Sincronizar'}
+            {refreshing ? t('Sincronizando…') : t('Sincronizar')}
           </Button>
         }
       />
       <div className="folder-bar">
         <button type="button" className={clsx('folder-tab', folderId === null && 'is-active')} onClick={() => setFolderId(null)}>
-          <Folders size={14} /> Todas as conversas
+          <Folders size={14} /> {t('Todas as conversas')}
         </button>
         {folders.map((f) => (
           <button
@@ -143,7 +144,7 @@ export function ChannelsPage() {
             style={{ '--folder': FOLDER_COLORS[f.color] } as CSSProperties}
             onClick={() => setFolderId(folderId === f.id ? null : f.id)}
             onDoubleClick={() => setEditor({ folder: f, chats: [] })}
-            title="Clique para filtrar · duplo clique para editar"
+            title={t('Clique para filtrar · duplo clique para editar')}
           >
             <span className="folder-dot" />
             {f.emoji && <span>{f.emoji}</span>}
@@ -152,7 +153,7 @@ export function ChannelsPage() {
           </button>
         ))}
         <button type="button" className="folder-tab folder-tab--new" onClick={() => setEditor({ folder: null, chats: [] })}>
-          <FolderPlus size={14} /> Nova pasta
+          <FolderPlus size={14} /> {t('Nova pasta')}
         </button>
       </div>
 
@@ -171,11 +172,11 @@ export function ChannelsPage() {
               <div className="grow">
                 <b>{activeFolder.name}</b>
                 <p className="muted">
-                  {liveIds(activeFolder).length} canal(is)/grupo(s) · publique em todos de uma vez
+                  {tn(liveIds(activeFolder).length, '{n} canal/grupo · publique em todos de uma vez', '{n} canais/grupos · publique em todos de uma vez')}
                 </p>
               </div>
               <Button variant="ghost" size="sm" icon={<FolderPen size={14} />} onClick={() => setEditor({ folder: activeFolder, chats: [] })}>
-                Editar
+                {t('Editar')}
               </Button>
               <Button
                 variant="primary"
@@ -184,7 +185,7 @@ export function ChannelsPage() {
                 disabled={!liveIds(activeFolder).length}
                 onClick={() => navigate('composer', { composer: { targets: liveIds(activeFolder) } })}
               >
-                Postar na pasta
+                {t('Postar na pasta')}
               </Button>
             </div>
           </motion.div>
@@ -197,17 +198,17 @@ export function ChannelsPage() {
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'Todos', count: counts.all },
-            { value: 'mine', label: 'Meus', icon: <Crown size={14} />, count: counts.mine || undefined },
-            { value: 'channel', label: 'Canais', icon: <Megaphone size={14} />, count: counts.channel || undefined },
-            { value: 'group', label: 'Grupos', icon: <Users size={14} />, count: counts.group || undefined },
-            { value: 'fav', label: 'Favoritos', icon: <Star size={14} />, count: counts.fav || undefined }
+            { value: 'all', label: t('Todos'), count: counts.all },
+            { value: 'mine', label: t('Meus'), icon: <Crown size={14} />, count: counts.mine || undefined },
+            { value: 'channel', label: t('Canais'), icon: <Megaphone size={14} />, count: counts.channel || undefined },
+            { value: 'group', label: t('Grupos'), icon: <Users size={14} />, count: counts.group || undefined },
+            { value: 'fav', label: t('Favoritos'), icon: <Star size={14} />, count: counts.fav || undefined }
           ]}
         />
         <div className="grow" />
         <div className="search">
           <Search size={15} />
-          <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder={t('Buscar…')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
       <div className="toolbar chat-subbar">
@@ -216,40 +217,40 @@ export function ChannelsPage() {
           className={clsx('chip chat-queued-toggle', onlyQueued && 'is-active')}
           aria-pressed={onlyQueued}
           onClick={() => setOnlyQueued((v) => !v)}
-          title="Mostrar só os destinos com postagem agendada"
+          title={t('Mostrar só os destinos com postagem agendada')}
         >
-          <CalendarClock size={13} /> Com agendamento
+          <CalendarClock size={13} /> {t('Com agendamento')}
           {queuedInScope > 0 && <span className="chip__count">{queuedInScope}</span>}
         </button>
         <ChatSortMenu value={sort} onChange={setSort} />
         <div className="grow" />
         <span className="chat-subbar__count">
-          {list.length} {list.length === 1 ? 'destino' : 'destinos'}
+          {tn(list.length, '{n} destino', '{n} destinos')}
         </span>
       </div>
 
       {list.length === 0 ? (
         <EmptyState
           icon={<Radio size={26} />}
-          title={activeFolder && !liveIds(activeFolder).length ? 'Pasta vazia' : chats.length ? 'Nenhum resultado' : 'Nenhum canal encontrado'}
+          title={activeFolder && !liveIds(activeFolder).length ? t('Pasta vazia') : chats.length ? t('Nenhum resultado') : t('Nenhum canal encontrado')}
           description={
             activeFolder && !liveIds(activeFolder).length
-              ? 'Adicione canais e grupos a esta pasta para publicar em todos de uma vez.'
+              ? t('Adicione canais e grupos a esta pasta para publicar em todos de uma vez.')
               : chats.length
                 ? onlyQueued
-                  ? 'Nenhum destino deste filtro tem postagem agendada.'
+                  ? t('Nenhum destino deste filtro tem postagem agendada.')
                   : filter === 'mine'
                   ? activeFolder
-                    ? 'Nenhum canal ou grupo desta pasta foi criado por esta conta.'
-                    : 'Nenhum canal ou grupo criado por esta conta. Se você criou algum agora, sincronize a lista.'
-                  : 'Ajuste o filtro ou a busca.'
-                : 'Você precisa ser admin com permissão de postar em canais, ou membro de grupos.'
+                    ? t('Nenhum canal ou grupo desta pasta foi criado por esta conta.')
+                    : t('Nenhum canal ou grupo criado por esta conta. Se você criou algum agora, sincronize a lista.')
+                  : t('Ajuste o filtro ou a busca.')
+                : t('Você precisa ser admin com permissão de postar em canais, ou membro de grupos.')
           }
           action={
             activeFolder && !liveIds(activeFolder).length ? (
-              <Button onClick={() => setEditor({ folder: activeFolder, chats: [] })}>Escolher chats</Button>
+              <Button onClick={() => setEditor({ folder: activeFolder, chats: [] })}>{t('Escolher chats')}</Button>
             ) : !chats.length ? (
-              <Button onClick={() => void refresh()}>Sincronizar agora</Button>
+              <Button onClick={() => void refresh()}>{t('Sincronizar agora')}</Button>
             ) : undefined
           }
         />
@@ -268,7 +269,7 @@ export function ChannelsPage() {
               >
                 <FolderMenu chat={c} onCreate={(id) => setEditor({ folder: null, chats: [id] })} />
                 <IconButton
-                  label={c.favorite ? 'Remover dos favoritos' : 'Favoritar'}
+                  label={c.favorite ? t('Remover dos favoritos') : t('Favoritar')}
                   size="sm"
                   className={clsx('chat-card__fav', c.favorite && 'is-fav')}
                   onClick={() => void setFavorite(c.id, !c.favorite)}
@@ -280,13 +281,13 @@ export function ChannelsPage() {
                   {c.title}
                 </div>
                 <div className="chat-card__sub">
-                  {KIND_LABEL[c.kind]}
+                  {t(KIND_LABEL[c.kind])}
                   {c.owner && (
-                    <span className="chat-card__owner" title="Sua conta é dona deste chat">
-                      <Crown size={11} /> dono
+                    <span className="chat-card__owner" title={t('Sua conta é dona deste chat')}>
+                      <Crown size={11} /> {t('dono')}
                     </span>
                   )}
-                  {c.forum && <span className="chat-card__forum">tópicos</span>}
+                  {c.forum && <span className="chat-card__forum">{t('tópicos')}</span>}
                   {c.username && <> · @{c.username}</>}
                 </div>
                 <div className="chat-card__stats">
@@ -296,36 +297,36 @@ export function ChannelsPage() {
                     </span>
                   )}
                   {pending > 0 ? (
-                    <button type="button" className="chat-card__queue is-accent" onClick={() => setScheduleOf(c)} title="Ver as postagens agendadas para este destino">
-                      <CalendarClock size={12} /> {pending} na fila
+                    <button type="button" className="chat-card__queue is-accent" onClick={() => setScheduleOf(c)} title={t('Ver as postagens agendadas para este destino')}>
+                      <CalendarClock size={12} /> {t('{n} na fila', { n: pending })}
                     </button>
                   ) : (
-                    <span>0 na fila</span>
+                    <span>{t('{n} na fila', { n: 0 })}</span>
                   )}
                   {(st?.published ?? 0) > 0 && (
-                    <span title={st?.lastSentAt ? `Última publicação: ${friendlyDateTime(st.lastSentAt)}` : undefined}>
-                      <Send size={12} /> {compactNumber(st!.published)} {st!.published === 1 ? 'publicada' : 'publicadas'}
+                    <span title={st?.lastSentAt ? t('Última publicação: {date}', { date: friendlyDateTime(st.lastSentAt) }) : undefined}>
+                      <Send size={12} /> {tn(st!.published, '{count} publicada', '{count} publicadas', { count: compactNumber(st!.published) })}
                     </span>
                   )}
                 </div>
                 {st?.nextSendAt && pending > 0 && (
                   <button type="button" className="chat-card__next" onClick={() => setScheduleOf(c)}>
-                    Próximo: {friendlyDateTime(st.nextSendAt)}
+                    {t('Próximo: {date}', { date: friendlyDateTime(st.nextSendAt) })}
                   </button>
                 )}
                 {c.forum && (
                   <div className="chat-card__topic">
-                    <span>Tópico padrão</span>
+                    <span>{t('Tópico padrão')}</span>
                     <TopicSelect
                       compact
                       chatId={c.id}
                       value={c.defaultTopicId && c.defaultTopicTitle ? { id: c.defaultTopicId, title: c.defaultTopicTitle } : null}
-                      placeholder="Escolher no post"
-                      clearLabel="Nenhum: escolher a cada post"
-                      onChange={(t) =>
-                        void setDefaultTopic(c.id, t)
-                          .then(() => toast.success(t ? 'Tópico padrão salvo' : 'Tópico padrão removido', t ? `${c.title} › ${t.title}` : c.title))
-                          .catch((err) => toast.error('Não foi possível salvar', errorMessage(err)))
+                      placeholder={t('Escolher no post')}
+                      clearLabel={t('Nenhum: escolher a cada post')}
+                      onChange={(topic) =>
+                        void setDefaultTopic(c.id, topic)
+                          .then(() => toast.success(topic ? t('Tópico padrão salvo') : t('Tópico padrão removido'), topic ? `${c.title} › ${topic.title}` : c.title))
+                          .catch((err) => toast.error(t('Não foi possível salvar'), errorMessage(err)))
                       }
                     />
                   </div>
@@ -337,7 +338,7 @@ export function ChannelsPage() {
                   icon={<PenSquare size={14} />}
                   onClick={() => postHere(c)}
                 >
-                  Postar aqui
+                  {t('Postar aqui')}
                 </Button>
               </motion.div>
             )

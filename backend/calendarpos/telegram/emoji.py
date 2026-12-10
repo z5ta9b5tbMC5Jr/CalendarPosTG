@@ -21,6 +21,7 @@ from telethon.tl import functions
 from telethon.tl import types as tl
 
 from ..config import Paths
+from ..i18n import _
 from ..rpc.errors import RpcError
 
 if TYPE_CHECKING:
@@ -61,7 +62,7 @@ class CustomEmojiService:
     def _client(self) -> Any:
         client = self.telegram._require_ready()
         if not (self.telegram.user or {}).get("premium"):
-            raise RpcError("premium", "Emojis Premium exigem uma conta com Telegram Premium.")
+            raise RpcError("premium", _("Emojis Premium exigem uma conta com Telegram Premium."))
         return client
 
     async def packs(self, refresh: bool = False) -> list[dict[str, Any]]:
@@ -90,7 +91,7 @@ class CustomEmojiService:
         assert self._packs is not None
         sset = self._packs[2].get(pack_id)
         if sset is None:
-            raise RpcError("not_found", "Pacote de emojis não encontrado. Atualize a lista.")
+            raise RpcError("not_found", _("Pacote de emojis não encontrado. Atualize a lista."))
         res = await client(
             functions.messages.GetStickerSetRequest(
                 stickerset=tl.InputStickerSetID(id=sset.id, access_hash=sset.access_hash), hash=0

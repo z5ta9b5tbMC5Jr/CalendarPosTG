@@ -1,5 +1,7 @@
 # Arquitetura
 
+🇧🇷 Português · [🇺🇸 English](ARCHITECTURE.en.md)
+
 ```
 ┌──────────────── Electron ────────────────┐        stdio (JSON por linha)       ┌──────── Python ────────┐
 │ Renderer (React, sandbox, CSP)           │                                     │ Dispatcher JSON-RPC    │

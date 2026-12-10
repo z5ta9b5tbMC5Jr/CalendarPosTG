@@ -13,6 +13,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { formatBytes } from '@/lib/format'
 import { errorMessage, importDroppedFiles, pasteClipboardImage, pickImages } from '@/lib/rpc'
 import { toast } from '@/store/toasts'
+import { t } from '@shared/i18n'
 
 export const MAX_MEDIA = 10
 
@@ -40,10 +41,10 @@ export const MediaPanel = forwardRef<
       res.items.forEach((m) => primeThumb(m.id, m.thumb))
       const accepted = res.items.slice(0, remaining)
       if (accepted.length) onChange([...items, ...accepted])
-      if (res.items.length > accepted.length) toast.warning(`Máximo de ${MAX_MEDIA} imagens por post`)
-      res.errors.forEach((e) => toast.error('Imagem recusada', e))
+      if (res.items.length > accepted.length) toast.warning(t('Máximo de {max} imagens por post', { max: MAX_MEDIA }))
+      res.errors.forEach((e) => toast.error(t('Imagem recusada'), e))
     } catch (err) {
-      toast.error('Falha ao anexar', errorMessage(err))
+      toast.error(t('Falha ao anexar'), errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -52,7 +53,7 @@ export const MediaPanel = forwardRef<
   useImperativeHandle(ref, () => ({
     paste: (files) => {
       if (remaining <= 0) {
-        toast.warning(`Máximo de ${MAX_MEDIA} imagens por post`)
+        toast.warning(t('Máximo de {max} imagens por post', { max: MAX_MEDIA }))
         return
       }
       if (files) void handle(() => importDroppedFiles(files.slice(0, remaining)))
@@ -96,11 +97,11 @@ export const MediaPanel = forwardRef<
               >
                 <MediaThumb id={m.id} initial={m.thumb} />
                 <span className="media-item__grip"><GripVertical size={14} /></span>
-                {i === 0 && items.length > 1 && <span className="media-item__first">Capa</span>}
+                {i === 0 && items.length > 1 && <span className="media-item__first">{t('Capa')}</span>}
                 <span className="media-item__info">
                   {m.width}×{m.height} · {formatBytes(m.size)}
                 </span>
-                <button type="button" className="media-item__remove" onClick={() => onRemove(m)} aria-label="Remover imagem">
+                <button type="button" className="media-item__remove" onClick={() => onRemove(m)} aria-label={t('Remover imagem')}>
                   <X size={13} />
                 </button>
               </Reorder.Item>
@@ -115,8 +116,8 @@ export const MediaPanel = forwardRef<
             {busy ? <Spinner size={22} /> : dragging ? <UploadCloud size={22} /> : <ImagePlus size={22} />}
           </motion.span>
           <span className="dropzone__text">
-            <b>{busy ? 'Processando imagens…' : dragging ? 'Solte para anexar' : 'Adicionar imagens'}</b>
-            {items.length === 0 && <span className="subtle">Arraste aqui ou clique · JPG, PNG, WEBP · até 10 MB · máx. {MAX_MEDIA}</span>}
+            <b>{busy ? t('Processando imagens…') : dragging ? t('Solte para anexar') : t('Adicionar imagens')}</b>
+            {items.length === 0 && <span className="subtle">{t('Arraste aqui ou clique · JPG, PNG, WEBP · até 10 MB · máx. {max}', { max: MAX_MEDIA })}</span>}
           </span>
         </button>
       )}

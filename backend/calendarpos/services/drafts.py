@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..config import MAX_DRAFTS, MAX_MEDIA_PER_POST, MAX_SOURCE_LENGTH, MAX_TARGETS_PER_POST
+from ..i18n import _
 from ..media.service import MediaService
 from ..rpc import validation as v
 from ..rpc.errors import RpcError, invalid, not_found
@@ -69,9 +70,9 @@ class DraftService:
         for mid in media_ids:
             row = self.media_repo.get(mid)
             if row is None or row["post_id"] is not None or row["template_id"] is not None:
-                raise invalid("Uma das imagens não está mais disponível.", "mediaIds")
+                raise invalid(_("Uma das imagens não está mais disponível."), "mediaIds")
             if row["draft_id"] is not None and row["draft_id"] != draft_id:
-                raise invalid("Uma das imagens pertence a outro rascunho.", "mediaIds")
+                raise invalid(_("Uma das imagens pertence a outro rascunho."), "mediaIds")
         raw_opts = v.as_obj(p.get("options") if p.get("options") is not None else {})
         options = {
             "silent": v.opt_bool(raw_opts, "silent", False),
@@ -94,7 +95,7 @@ class DraftService:
     def get(self, draft_id: int) -> dict[str, Any]:
         draft = self.drafts.get(draft_id)
         if draft is None:
-            raise not_found("Rascunho")
+            raise not_found(_("Rascunho"))
         return draft
 
     def save(self, p: dict[str, Any]) -> dict[str, Any]:
@@ -102,9 +103,9 @@ class DraftService:
         if draft_id is not None:
             draft_id = v.req_int(p, "id", min_v=1)
             if self.drafts.get_row(draft_id) is None:
-                raise not_found("Rascunho")
+                raise not_found(_("Rascunho"))
         elif self.drafts.count() >= MAX_DRAFTS:
-            raise RpcError("limit", f"Limite de {MAX_DRAFTS} rascunhos atingido. Apague alguns antigos.")
+            raise RpcError("limit", _("Limite de {max} rascunhos atingido. Apague alguns antigos.", max=MAX_DRAFTS))
 
         data = self._validate(p, draft_id)
         previous = {m["id"] for m in self.media_repo.for_draft(draft_id)} if draft_id else set()
@@ -119,7 +120,7 @@ class DraftService:
 
     def remove(self, draft_id: int) -> bool:
         if self.drafts.get_row(draft_id) is None:
-            raise not_found("Rascunho")
+            raise not_found(_("Rascunho"))
         self.media.remove_files(self.drafts.delete(draft_id))
         return True
 

@@ -7,6 +7,7 @@ import clsx from 'clsx'
 import { Fragment, useState, type ReactNode } from 'react'
 import { CustomEmoji } from '@/components/emoji/CustomEmoji'
 import type { MarkNode } from '@/lib/markup'
+import { t } from '@shared/i18n'
 
 const URL_RE = /\b(https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])|(@[A-Za-z][A-Za-z0-9_]{3,31})|(#[\p{L}\p{N}_]{2,})/gu
 
@@ -44,7 +45,7 @@ function Spoiler({ children }: { children: ReactNode }) {
     <span
       className={clsx('tg-spoiler', revealed && 'is-revealed')}
       onClick={() => setRevealed(true)}
-      title={revealed ? undefined : 'Clique para revelar'}
+      title={revealed ? undefined : t('Clique para revelar')}
     >
       {children}
     </span>

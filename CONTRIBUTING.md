@@ -1,5 +1,7 @@
 # Contribuindo
 
+🇧🇷 Português · [🇺🇸 English](CONTRIBUTING.en.md)
+
 Obrigado pelo interesse! Antes de abrir um PR:
 
 1. Abra uma issue descrevendo a mudança (exceto correções pequenas).
@@ -21,7 +23,10 @@ cd desktop && npm run typecheck && npm run build
   `RENDERER_METHODS` somente se a UI precisar e valide **todos** os parâmetros no backend
   (`calendarpos/rpc/validation.py`).
 - Dependências novas precisam de justificativa e versão fixada.
-- Textos da interface em português (pt-BR).
+- Textos da interface escritos em português (pt-BR) e marcados com `t('…')` (no backend, `_("…")`).
+  Todo texto novo precisa da versão em inglês em `desktop/src/shared/i18n/en/` (ou
+  `backend/calendarpos/locales/en.py`). Confira com `node desktop/scripts/i18n-check.mjs` e
+  `python scripts/i18n_check_backend.py`.
 - Commits pequenos e descritivos.
 
 ---

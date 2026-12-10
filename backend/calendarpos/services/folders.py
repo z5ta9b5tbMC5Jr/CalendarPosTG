@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..config import FOLDER_COLORS, MAX_CHATS_PER_FOLDER, MAX_FOLDERS
+from ..i18n import _
 from ..rpc import validation as v
 from ..rpc.errors import RpcError, invalid, not_found
 from ..storage.repositories import FoldersRepo
@@ -26,7 +27,7 @@ class FolderService:
     def _get(self, folder_id: int) -> dict[str, Any]:
         folder = self.folders.get(folder_id)
         if folder is None:
-            raise not_found("Pasta")
+            raise not_found(_("Pasta"))
         return folder
 
     def save(self, p: dict[str, Any]) -> dict[str, Any]:
@@ -34,13 +35,13 @@ class FolderService:
         if folder_id is not None:
             self._get(folder_id)
         elif self.folders.count() >= MAX_FOLDERS:
-            raise RpcError("limit", f"Limite de {MAX_FOLDERS} pastas atingido.")
+            raise RpcError("limit", _("Limite de {max} pastas atingido.", max=MAX_FOLDERS))
 
         name = " ".join(v.req_str(p, "name", min_len=1, max_len=40).split())
         if not name:
-            raise invalid("Dê um nome para a pasta.", "name")
+            raise invalid(_("Dê um nome para a pasta."), "name")
         if self.folders.name_taken(name, folder_id):
-            raise invalid("Já existe uma pasta com esse nome.", "name")
+            raise invalid(_("Já existe uma pasta com esse nome."), "name")
         color = v.one_of(p, "color", FOLDER_COLORS, "violet")
         emoji = v.opt_str(p, "emoji", max_len=8)
         raw_ids = v.int_list(p, "chatIds", max_len=MAX_CHATS_PER_FOLDER) if p.get("chatIds") else []
@@ -55,7 +56,7 @@ class FolderService:
         chat_id = v.req_int(p, "chatId")
         member = v.opt_bool(p, "member", True)
         if member and chat_id not in folder["chatIds"] and len(folder["chatIds"]) >= MAX_CHATS_PER_FOLDER:
-            raise RpcError("limit", "Esta pasta já está cheia.")
+            raise RpcError("limit", _("Esta pasta já está cheia."))
         self.folders.set_member(folder_id, chat_id, member)
         return self._get(folder_id)
 
@@ -63,7 +64,7 @@ class FolderService:
         ids = v.int_list(p, "ids", max_len=MAX_FOLDERS)
         existing = {f["id"] for f in self.folders.list()}
         if set(ids) != existing or len(ids) != len(existing):
-            raise invalid("A ordem enviada não corresponde às pastas existentes.", "ids")
+            raise invalid(_("A ordem enviada não corresponde às pastas existentes."), "ids")
         self.folders.reorder(ids)
         return self.folders.list()
 

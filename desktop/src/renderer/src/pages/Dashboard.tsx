@@ -4,7 +4,6 @@
  */
 
 import { addDays, format, isSameDay, startOfDay } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Hourglass, PenSquare, Rocket, Timer } from 'lucide-react'
 import { useEffect, useMemo, type ReactNode } from 'react'
@@ -13,14 +12,15 @@ import { PostCard } from '@/components/posts/PostCard'
 import { Button } from '@/components/ui/Button'
 import { Card, EmptyState } from '@/components/ui/Misc'
 import { useNow } from '@/hooks/useNow'
-import { countdown, greeting } from '@/lib/format'
+import { getLang, intlLocale, t, tn } from '@shared/i18n'
+import { countdown, dateLocale, greeting } from '@/lib/format'
 import { useActivity } from '@/store/activity'
 import { useApp } from '@/store/app'
 import { sortBySendAt, usePosts } from '@/store/posts'
 
 function Counter({ value }: { value: number }) {
   const mv = useMotionValue(0)
-  const rounded = useTransform(mv, (v) => Math.round(v).toLocaleString('pt-BR'))
+  const rounded = useTransform(mv, (v) => Math.round(v).toLocaleString(intlLocale()))
   useEffect(() => {
     const c = animate(mv, value, { duration: 0.8, ease: [0.2, 0.8, 0.2, 1] })
     return () => c.stop()
@@ -83,27 +83,36 @@ export function Dashboard() {
     <div className="page dashboard">
       <motion.section className="hero" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <div className="hero__text">
-          <span className="hero__eyebrow">{format(now, "EEEE, d 'de' MMMM", { locale: ptBR })}</span>
+          <span className="hero__eyebrow">{format(now, getLang() === 'en' ? 'EEEE, MMMM d' : "EEEE, d 'de' MMMM", { locale: dateLocale() })}</span>
           <h1>
-            {greeting()}, <span className="gradient-text">{user?.firstName || 'criador'}</span> 👋
+            {greeting()}, <span className="gradient-text">{user?.firstName || t('criador')}</span> 👋
           </h1>
           <p className="muted">
             {next ? (
-              <>
-                Próxima publicação em <b className="hero__countdown">{countdown(next.sendAt, now)}</b> para{' '}
-                <b>{next.targets.length === 1 ? next.targets[0].chatTitle : `${next.targets.length} destinos`}</b>.
-              </>
+              t('Próxima publicação em {countdown} para {target}.')
+                .split(/(\{countdown\}|\{target\})/)
+                .map((part, i) =>
+                  part === '{countdown}' ? (
+                    <b key={i} className="hero__countdown">
+                      {countdown(next.sendAt, now)}
+                    </b>
+                  ) : part === '{target}' ? (
+                    <b key={i}>{next.targets.length === 1 ? next.targets[0].chatTitle : tn(next.targets.length, '{n} destino', '{n} destinos')}</b>
+                  ) : (
+                    part
+                  )
+                )
             ) : (
-              'Nenhuma publicação na fila. Que tal agendar a próxima?'
+              t('Nenhuma publicação na fila. Que tal agendar a próxima?')
             )}
           </p>
         </div>
         <div className="hero__actions">
           <Button variant="primary" size="lg" icon={<PenSquare size={17} />} onClick={() => navigate('composer')}>
-            Novo post
+            {t('Novo post')}
           </Button>
           <Button size="lg" icon={<CalendarClock size={17} />} onClick={() => navigate('calendar')}>
-            Calendário
+            {t('Calendário')}
           </Button>
         </div>
         <div className="hero__art" aria-hidden>
@@ -112,28 +121,28 @@ export function Dashboard() {
       </motion.section>
 
       <div className="stats">
-        <StatCard icon={<Hourglass size={19} />} label="Agendados" value={c.scheduled ?? 0} tone="accent" delay={0.05} onClick={() => navigate('queue')} />
-        <StatCard icon={<CheckCircle2 size={19} />} label="Publicados" value={(c.sent ?? 0) + (c.deleted ?? 0)} tone="success" delay={0.1} onClick={() => navigate('queue')} />
-        <StatCard icon={<Timer size={19} />} label="Exclusões pendentes" value={stats?.pendingDeletes ?? 0} tone="info" delay={0.15} onClick={() => navigate('queue')} />
-        <StatCard icon={<AlertTriangle size={19} />} label="Precisam de atenção" value={problems} tone="warning" delay={0.2} onClick={() => navigate('activity')} />
+        <StatCard icon={<Hourglass size={19} />} label={t('Agendados')} value={c.scheduled ?? 0} tone="accent" delay={0.05} onClick={() => navigate('queue')} />
+        <StatCard icon={<CheckCircle2 size={19} />} label={t('Publicados')} value={(c.sent ?? 0) + (c.deleted ?? 0)} tone="success" delay={0.1} onClick={() => navigate('queue')} />
+        <StatCard icon={<Timer size={19} />} label={t('Exclusões pendentes')} value={stats?.pendingDeletes ?? 0} tone="info" delay={0.15} onClick={() => navigate('queue')} />
+        <StatCard icon={<AlertTriangle size={19} />} label={t('Precisam de atenção')} value={problems} tone="warning" delay={0.2} onClick={() => navigate('activity')} />
       </div>
 
       <div className="dashboard__grid">
         <Card className="panel">
           <div className="panel__head">
-            <h3>Próximas publicações</h3>
+            <h3>{t('Próximas publicações')}</h3>
             <button className="link-btn" onClick={() => navigate('queue')}>
-              Ver todas <ArrowRight size={14} />
+              {t('Ver todas')} <ArrowRight size={14} />
             </button>
           </div>
           {upcoming.length === 0 ? (
             <EmptyState
               icon={<CalendarClock size={26} />}
-              title="Fila vazia"
-              description="Seus posts agendados aparecem aqui com contagem regressiva."
+              title={t('Fila vazia')}
+              description={t('Seus posts agendados aparecem aqui com contagem regressiva.')}
               action={
                 <Button variant="primary" icon={<PenSquare size={15} />} onClick={() => navigate('composer')}>
-                  Agendar primeiro post
+                  {t('Agendar primeiro post')}
                 </Button>
               }
             />
@@ -149,9 +158,9 @@ export function Dashboard() {
         <div className="col" style={{ gap: 16 }}>
           <Card className="panel">
             <div className="panel__head">
-              <h3>Próximos 7 dias</h3>
+              <h3>{t('Próximos 7 dias')}</h3>
               <span className="legend">
-                <i className="legend__send" /> publicar <i className="legend__del" /> apagar
+                <i className="legend__send" /> {t('publicar')} <i className="legend__del" /> {t('apagar')}
               </span>
             </div>
             <div className="week-chart">
@@ -160,7 +169,7 @@ export function Dashboard() {
                   key={w.day.toISOString()}
                   className="week-chart__col"
                   onClick={() => navigate('calendar')}
-                  title={`${w.send} publicação(ões), ${w.del} exclusão(ões)`}
+                  title={`${tn(w.send, '{n} publicação', '{n} publicações')}, ${tn(w.del, '{n} exclusão', '{n} exclusões')}`}
                 >
                   <span className="week-chart__count">{w.send + w.del || ''}</span>
                   <span className="week-chart__bar">
@@ -177,7 +186,7 @@ export function Dashboard() {
                       transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 160, damping: 22 }}
                     />
                   </span>
-                  <span className="week-chart__day">{i === 0 ? 'Hoje' : format(w.day, 'EEEEEE', { locale: ptBR })}</span>
+                  <span className="week-chart__day">{i === 0 ? t('Hoje') : format(w.day, 'EEEEEE', { locale: dateLocale() })}</span>
                 </button>
               ))}
             </div>
@@ -185,14 +194,14 @@ export function Dashboard() {
 
           <Card className="panel">
             <div className="panel__head">
-              <h3>Atividade recente</h3>
+              <h3>{t('Atividade recente')}</h3>
               <button className="link-btn" onClick={() => navigate('activity')}>
-                Histórico <ArrowRight size={14} />
+                {t('Histórico')} <ArrowRight size={14} />
               </button>
             </div>
             {activity.length === 0 ? (
               <p className="subtle" style={{ padding: '8px 2px' }}>
-                Nenhuma atividade ainda.
+                {t('Nenhuma atividade ainda.')}
               </p>
             ) : (
               <div className="activity-list">

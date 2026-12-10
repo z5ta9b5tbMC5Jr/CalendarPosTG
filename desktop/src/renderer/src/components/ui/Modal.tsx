@@ -6,6 +6,7 @@
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
+import { t } from '@shared/i18n'
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -57,7 +58,7 @@ export function Modal({
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
           >
             {dismissable && (
-              <button className="modal__close" onClick={onClose} aria-label="Fechar">
+              <button className="modal__close" onClick={onClose} aria-label={t('Fechar')}>
                 <X size={18} />
               </button>
             )}

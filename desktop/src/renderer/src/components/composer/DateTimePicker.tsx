@@ -20,21 +20,23 @@ import {
   startOfMonth,
   startOfWeek
 } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Popover } from '@/components/ui/Popover'
+import { dateLocale } from '@/lib/format'
+import { getLang, t } from '@shared/i18n'
 
-const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
+const WEEKDAYS_PT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
+const WEEKDAYS_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const QUICK_TIMES = ['08:00', '09:00', '12:00', '15:00', '18:00', '20:00', '21:00', '22:00']
 
 function TimeSpinner({ value, max, onChange, label }: { value: number; max: number; onChange: (v: number) => void; label: string }) {
   const clamp = (v: number): number => ((v % (max + 1)) + (max + 1)) % (max + 1)
   return (
     <div className="time-spinner">
-      <button type="button" onClick={() => onChange(clamp(value + 1))} aria-label={`Aumentar ${label}`}>
+      <button type="button" onClick={() => onChange(clamp(value + 1))} aria-label={t('Aumentar {unit}', { unit: label })}>
         <ChevronLeft size={14} style={{ transform: 'rotate(90deg)' }} />
       </button>
       <input
@@ -56,7 +58,7 @@ function TimeSpinner({ value, max, onChange, label }: { value: number; max: numb
           }
         }}
       />
-      <button type="button" onClick={() => onChange(clamp(value - 1))} aria-label={`Diminuir ${label}`}>
+      <button type="button" onClick={() => onChange(clamp(value - 1))} aria-label={t('Diminuir {unit}', { unit: label })}>
         <ChevronRight size={14} style={{ transform: 'rotate(90deg)' }} />
       </button>
     </div>
@@ -67,7 +69,7 @@ export function DateTimePicker({
   value,
   onChange,
   min,
-  placeholder = 'Escolher data e hora',
+  placeholder,
   invalid,
   compact
 }: {
@@ -92,6 +94,7 @@ export function DateTimePicker({
     setOpen(true)
   }
 
+  const en = getLang() === 'en'
   const days = eachDayOfInterval({ start: startOfWeek(startOfMonth(month)), end: endOfWeek(endOfMonth(month)) })
   const minDay = min ? startOfDay(min) : null
   const tooEarly = min ? isBefore(draft, min) : false
@@ -111,7 +114,9 @@ export function DateTimePicker({
       >
         <CalendarDays size={16} />
         <span className="grow">
-          {value ? format(value, compact ? 'EEE, dd/MM' : "EEE, d 'de' MMM yyyy", { locale: ptBR }) : placeholder}
+          {value
+            ? format(value, compact ? (en ? 'EEE, MM/dd' : 'EEE, dd/MM') : en ? 'EEE, MMM d, yyyy' : "EEE, d 'de' MMM yyyy", { locale: dateLocale() })
+            : (placeholder ?? t('Escolher data e hora'))}
         </span>
         {value && (
           <span className="dt-trigger__time">
@@ -125,7 +130,7 @@ export function DateTimePicker({
         <div className="dt">
           <div className="dt__cal">
             <div className="dt__head">
-              <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" onClick={() => shift(-1)} aria-label="Mês anterior">
+              <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" onClick={() => shift(-1)} aria-label={t('Mês anterior')}>
                 <ChevronLeft size={16} />
               </button>
               <AnimatePresence mode="popLayout" initial={false} custom={dir}>
@@ -136,15 +141,15 @@ export function DateTimePicker({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: dir * -8 }}
                 >
-                  {format(month, 'MMMM yyyy', { locale: ptBR })}
+                  {format(month, 'MMMM yyyy', { locale: dateLocale() })}
                 </motion.span>
               </AnimatePresence>
-              <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" onClick={() => shift(1)} aria-label="Próximo mês">
+              <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" onClick={() => shift(1)} aria-label={t('Próximo mês')}>
                 <ChevronRight size={16} />
               </button>
             </div>
             <div className="dt__grid">
-              {WEEKDAYS.map((w, i) => (
+              {(en ? WEEKDAYS_EN : WEEKDAYS_PT).map((w, i) => (
                 <span key={i} className="dt__wd">
                   {w}
                 </span>
@@ -175,26 +180,26 @@ export function DateTimePicker({
 
           <div className="dt__time">
             <div className="dt__time-label">
-              <Clock size={14} /> Horário
+              <Clock size={14} /> {t('Horário')}
             </div>
             <div className="dt__spinners">
-              <TimeSpinner label="hora" value={draft.getHours()} max={23} onChange={(h) => setDraft((d) => setHours(d, h))} />
+              <TimeSpinner label={t('hora')} value={draft.getHours()} max={23} onChange={(h) => setDraft((d) => setHours(d, h))} />
               <span className="dt__colon">:</span>
-              <TimeSpinner label="minuto" value={draft.getMinutes()} max={59} onChange={(m) => setDraft((d) => setMinutes(d, m))} />
+              <TimeSpinner label={t('minuto')} value={draft.getMinutes()} max={59} onChange={(m) => setDraft((d) => setMinutes(d, m))} />
             </div>
             <div className="dt__quick">
-              {QUICK_TIMES.map((t) => {
-                const [h, m] = t.split(':').map(Number)
+              {QUICK_TIMES.map((qt) => {
+                const [h, m] = qt.split(':').map(Number)
                 const active = draft.getHours() === h && draft.getMinutes() === m
                 return (
-                  <button key={t} type="button" className={clsx('chip', active && 'is-active')} onClick={() => setDraft((d) => setMinutes(setHours(d, h), m))}>
-                    {t}
+                  <button key={qt} type="button" className={clsx('chip', active && 'is-active')} onClick={() => setDraft((d) => setMinutes(setHours(d, h), m))}>
+                    {qt}
                   </button>
                 )
               })}
             </div>
             <div className="grow" />
-            {tooEarly && <p className="dt__warn">Escolha um horário futuro.</p>}
+            {tooEarly && <p className="dt__warn">{t('Escolha um horário futuro.')}</p>}
             <Button
               variant="primary"
               block
@@ -204,7 +209,7 @@ export function DateTimePicker({
                 setOpen(false)
               }}
             >
-              Definir {format(draft, "dd/MM 'às' HH:mm")}
+              {t('Definir {when}', { when: format(draft, en ? "MM/dd 'at' HH:mm" : "dd/MM 'às' HH:mm") })}
             </Button>
           </div>
         </div>

@@ -15,6 +15,7 @@ import { compactNumber, countdown, friendlyDateTime } from '@/lib/format'
 import { snippet } from '@/lib/markup'
 import { useApp } from '@/store/app'
 import { usePosts } from '@/store/posts'
+import { t, tn } from '@shared/i18n'
 
 interface Row {
   post: Post
@@ -49,8 +50,10 @@ export function ChatScheduleModal({ chat, onClose, onPostHere }: { chat: Chat | 
             <div className="grow" style={{ minWidth: 0 }}>
               <h2 className="truncate">{chat.title}</h2>
               <p className="muted">
-                {rows.length ? `${rows.length} postage${rows.length > 1 ? 'ns agendadas' : 'm agendada'} para este destino` : 'Nada agendado para este destino'}
-                {chat.members != null && ` · ${compactNumber(chat.members)} membros`}
+                {rows.length
+                  ? tn(rows.length, '{n} postagem agendada para este destino', '{n} postagens agendadas para este destino')
+                  : t('Nada agendado para este destino')}
+                {chat.members != null && ` · ${t('{count} membros', { count: compactNumber(chat.members) })}`}
               </p>
             </div>
           </div>
@@ -59,7 +62,7 @@ export function ChatScheduleModal({ chat, onClose, onPostHere }: { chat: Chat | 
             {rows.length === 0 ? (
               <div className="chat-schedule__empty">
                 <CalendarClock size={26} />
-                <p>Nenhuma postagem na fila deste destino.</p>
+                <p>{t('Nenhuma postagem na fila deste destino.')}</p>
               </div>
             ) : (
               rows.map(({ post, target, others }, i) => {
@@ -75,10 +78,10 @@ export function ChatScheduleModal({ chat, onClose, onPostHere }: { chat: Chat | 
                   >
                     <div className="chat-schedule__when">
                       <b>{at ? friendlyDateTime(at) : '—'}</b>
-                      {at && <span>em {countdown(at)}</span>}
+                      {at && <span>{t('em {time}', { time: countdown(at) })}</span>}
                     </div>
                     <div className="grow chat-schedule__body">
-                      <p className={text ? undefined : 'muted'}>{text || 'Post só com imagem'}</p>
+                      <p className={text ? undefined : 'muted'}>{text || t('Post só com imagem')}</p>
                       <div className="chat-schedule__meta">
                         <span>#{post.id}</span>
                         {post.media.length > 0 && (
@@ -93,12 +96,12 @@ export function ChatScheduleModal({ chat, onClose, onPostHere }: { chat: Chat | 
                         )}
                         {target.deleteAt && (
                           <span>
-                            <Trash2 size={11} /> apaga {friendlyDateTime(target.deleteAt)}
+                            <Trash2 size={11} /> {t('apaga {date}', { date: friendlyDateTime(target.deleteAt) })}
                           </span>
                         )}
                         {others > 0 && (
                           <span>
-                            <Send size={11} /> +{others} destino{others > 1 ? 's' : ''}
+                            <Send size={11} /> {tn(others, '+{n} destino', '+{n} destinos')}
                           </span>
                         )}
                       </div>
@@ -112,7 +115,7 @@ export function ChatScheduleModal({ chat, onClose, onPostHere }: { chat: Chat | 
                         navigate('composer', { composer: { editId: post.id } })
                       }}
                     >
-                      Editar
+                      {t('Editar')}
                     </Button>
                   </motion.div>
                 )
@@ -123,10 +126,10 @@ export function ChatScheduleModal({ chat, onClose, onPostHere }: { chat: Chat | 
           <div className="confirm__foot">
             <span className="grow" />
             <Button variant="ghost" onClick={onClose}>
-              Fechar
+              {t('Fechar')}
             </Button>
             <Button icon={<PenSquare size={15} />} onClick={() => onPostHere(chat)}>
-              Novo post aqui
+              {t('Novo post aqui')}
             </Button>
           </div>
         </>

@@ -12,6 +12,7 @@ import { ChatAvatar } from '@/components/ui/Avatar'
 import { useThumb } from '@/components/posts/MediaThumb'
 import { compactNumber, fmt } from '@/lib/format'
 import { parse, plainText } from '@/lib/markup'
+import { getLang, t, tn } from '@shared/i18n'
 import { RichText } from './RichText'
 
 function AlbumImage({ item }: { item: MediaItem }) {
@@ -61,18 +62,20 @@ export function TelegramPreview({
   const isEmpty = !source.trim() && media.length === 0
   const isChannel = !chat || chat.kind === 'channel'
   const time = fmt(sendAt ?? new Date(), 'HH:mm')
-  const dateChip = sendAt ? fmt(sendAt, "d 'de' MMMM") : 'Hoje'
+  const dateChip = sendAt ? fmt(sendAt, getLang() === 'en' ? 'MMMM d' : "d 'de' MMMM") : t('Hoje')
   const linkPreview = !options.disablePreview && media.length === 0 ? firstUrl(plainText(nodes)) : null
 
   const subtitle = !chat
-    ? 'selecione um destino'
+    ? t('selecione um destino')
     : chat.kind === 'self'
-      ? 'suas notas'
+      ? t('suas notas')
       : chat.members
-        ? `${compactNumber(chat.members)} ${chat.kind === 'channel' ? 'inscritos' : 'membros'}`
+        ? chat.kind === 'channel'
+          ? tn(chat.members, '{count} inscrito', '{count} inscritos', { count: compactNumber(chat.members) })
+          : tn(chat.members, '{count} membro', '{count} membros', { count: compactNumber(chat.members) })
         : chat.kind === 'channel'
-          ? 'canal'
-          : 'grupo'
+          ? t('canal')
+          : t('grupo')
 
   return (
     <div className="tg-device" data-tg-theme={dark ? 'dark' : 'light'}>
@@ -85,13 +88,13 @@ export function TelegramPreview({
         )}
         <div className="grow tg-header__text">
           <div className="tg-header__title truncate">
-            {chat?.title ?? 'Seu canal'}
+            {chat?.title ?? t('Seu canal')}
             {extraTargets > 0 && <span className="tg-header__more">+{extraTargets}</span>}
           </div>
           <div className="tg-header__sub">{subtitle}</div>
         </div>
         <Search size={18} className="tg-header__icon" />
-        <button className="tg-header__theme" onClick={() => setDark((d) => !d)} title="Alternar tema da prévia">
+        <button className="tg-header__theme" onClick={() => setDark((d) => !d)} title={t('Alternar tema da prévia')}>
           {dark ? <Sun size={16} /> : <Moon size={16} />}
         </button>
         <MoreVertical size={18} className="tg-header__icon" />
@@ -101,8 +104,8 @@ export function TelegramPreview({
         <div className="tg-pinned">
           <Pin size={14} />
           <div className="grow truncate">
-            <b>Mensagem fixada</b>
-            <span className="truncate">{plainText(nodes).slice(0, 60) || 'Foto'}</span>
+            <b>{t('Mensagem fixada')}</b>
+            <span className="truncate">{plainText(nodes).slice(0, 60) || t('Foto')}</span>
           </div>
         </div>
       )}
@@ -112,7 +115,7 @@ export function TelegramPreview({
         <AnimatePresence mode="popLayout">
           {isEmpty ? (
             <motion.div key="empty" className="tg-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              A prévia aparece aqui enquanto você escreve ✍️
+              {t('A prévia aparece aqui enquanto você escreve ✍️')}
             </motion.div>
           ) : (
             <motion.div
@@ -139,7 +142,7 @@ export function TelegramPreview({
                       return 'link'
                     }
                   })()}</div>
-                  <div className="tg-webpage__desc">Prévia do link será gerada pelo Telegram</div>
+                  <div className="tg-webpage__desc">{t('Prévia do link será gerada pelo Telegram')}</div>
                 </div>
               )}
               <div className="tg-bubble__meta">
@@ -157,7 +160,7 @@ export function TelegramPreview({
         </AnimatePresence>
       </div>
 
-      <div className="tg-footer">{isChannel ? (options.silent ? '🔕 Publicação silenciosa' : '🔔 Publicar') : 'Mensagem'}</div>
+      <div className="tg-footer">{isChannel ? (options.silent ? t('🔕 Publicação silenciosa') : t('🔔 Publicar')) : t('Mensagem')}</div>
     </div>
   )
 }

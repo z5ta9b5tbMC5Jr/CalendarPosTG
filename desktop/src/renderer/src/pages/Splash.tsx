@@ -21,6 +21,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { AlertOctagon, Download, ExternalLink, RefreshCw, RotateCw } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CREDITS, RELEASES_URL } from '@shared/meta'
+import { t } from '@shared/i18n'
 import type { BackendState } from '@shared/types'
 import { useUpdate } from '@/store/update'
 
@@ -31,14 +32,14 @@ const WORD = 'CalendarPos'
 export const SPLASH_MIN_MS = 1900
 
 function CinematicMark({ still }: { still: boolean }) {
-  const t = (delay: number): { delay: number } => ({ delay: still ? 0 : delay })
+  const at = (delay: number): { delay: number } => ({ delay: still ? 0 : delay })
   return (
     <div className="cine-mark">
       <motion.span
         className="cine-mark__glow"
         initial={{ opacity: 0, scale: 0.4 }}
         animate={{ opacity: [0, 0.9, 0.55], scale: [0.4, 1.25, 1] }}
-        transition={{ duration: still ? 0 : 1.6, ...t(0.9), ease: EASE }}
+        transition={{ duration: still ? 0 : 1.6, ...at(0.9), ease: EASE }}
       />
       {!still && (
         <>
@@ -89,7 +90,7 @@ function CinematicMark({ still }: { still: boolean }) {
           fill="url(#cine-fill)"
           initial={{ fillOpacity: 0 }}
           animate={{ fillOpacity: 1 }}
-          transition={{ duration: still ? 0 : 0.7, ...t(0.62), ease: EASE }}
+          transition={{ duration: still ? 0 : 0.7, ...at(0.62), ease: EASE }}
         />
         <motion.rect
           x="2"
@@ -102,7 +103,7 @@ function CinematicMark({ still }: { still: boolean }) {
           strokeWidth="1.6"
           initial={{ pathLength: 0, opacity: 1 }}
           animate={{ pathLength: 1, opacity: [1, 1, 0] }}
-          transition={{ pathLength: { duration: still ? 0 : 0.75, ...t(0.25), ease: 'easeInOut' }, opacity: { duration: still ? 0 : 1.6, ...t(0.25), times: [0, 0.7, 1] } }}
+          transition={{ pathLength: { duration: still ? 0 : 0.75, ...at(0.25), ease: 'easeInOut' }, opacity: { duration: still ? 0 : 1.6, ...at(0.25), times: [0, 0.7, 1] } }}
         />
         {/* Rastro do voo */}
         {!still && (
@@ -160,19 +161,19 @@ function SplashUpdate() {
   if (state === 'checking') {
     main = (
       <p className="splash-update__info">
-        <RotateCw size={13} className="spin" /> Procurando a versão mais recente…
+        <RotateCw size={13} className="spin" /> {t('Procurando a versão mais recente…')}
       </p>
     )
   } else if (auto && state === 'available') {
     main = (
       <button className="btn btn--primary" onClick={() => void download()}>
-        <Download size={15} /> Baixar e instalar a versão {status.version}
+        <Download size={15} /> {t('Baixar e instalar a versão {version}', { version: status.version })}
       </button>
     )
   } else if (auto && state === 'downloading') {
     main = (
       <div className="splash-update__progress">
-        <span>Baixando a versão {status.version}… {Math.round(status.percent ?? 0)}%</span>
+        <span>{t('Baixando a versão {version}… {percent}%', { version: status.version, percent: Math.round(status.percent ?? 0) })}</span>
         <i>
           <b style={{ width: `${Math.max(3, status.percent ?? 0)}%` }} />
         </i>
@@ -182,13 +183,13 @@ function SplashUpdate() {
     main = (
       <button className="btn btn--primary" disabled={state === 'installing'} onClick={() => void install()}>
         <RefreshCw size={15} className={state === 'installing' ? 'spin' : undefined} />
-        {state === 'installing' ? 'Instalando…' : 'Reiniciar e instalar agora'}
+        {state === 'installing' ? t('Instalando…') : t('Reiniciar e instalar agora')}
       </button>
     )
   } else {
     main = (
       <button className="btn btn--primary" onClick={() => open(pageUrl)}>
-        <Download size={15} /> Baixar a versão mais recente
+        <Download size={15} /> {t('Baixar a versão mais recente')}
       </button>
     )
   }
@@ -197,9 +198,9 @@ function SplashUpdate() {
     <div className="splash-update">
       {main}
       <button className="link-btn" onClick={() => open(pageUrl)}>
-        Abrir a página de downloads <ExternalLink size={12} />
+        {t('Abrir a página de downloads')} <ExternalLink size={12} />
       </button>
-      <span className="splash-update__note">Seus agendamentos, rascunhos e contas são mantidos.</span>
+      <span className="splash-update__note">{t('Seus agendamentos, rascunhos e contas são mantidos.')}</span>
     </div>
   )
 }
@@ -215,7 +216,7 @@ export function Splash({ state }: { state: BackendState | null }) {
 
   const d = (s: number): number => (still ? 0 : s)
   // Dados gravados por uma versão mais nova: não é defeito, só falta atualizar
-  const outdated = !!reason && /versão mais nova/i.test(reason)
+  const outdated = !!reason && /versão mais nova|newer version/i.test(reason)
 
   return (
     <div className={`splash cine drag${still ? ' is-still' : ''}`}>
@@ -259,9 +260,9 @@ export function Splash({ state }: { state: BackendState | null }) {
           <motion.div className="splash__error" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <AlertOctagon size={20} />
             <div>
-              <b>{outdated ? 'Este app está desatualizado.' : 'Não foi possível iniciar o serviço interno.'}</b>
+              <b>{outdated ? t('Este app está desatualizado.') : t('Não foi possível iniciar o serviço interno.')}</b>
               <p className="muted">
-                {reason ?? 'Verifique se o Python e as dependências do backend estão instalados (veja o README) e reinicie o app.'}
+                {reason ?? t('Verifique se o Python e as dependências do backend estão instalados (veja o README) e reinicie o app.')}
               </p>
               <SplashUpdate />
             </div>
@@ -271,10 +272,10 @@ export function Splash({ state }: { state: BackendState | null }) {
             <p className="cine__text">
               {state === 'restarting' ? (
                 <>
-                  <RotateCw size={13} className="spin" /> Reiniciando serviço…
+                  <RotateCw size={13} className="spin" /> {t('Reiniciando serviço…')}
                 </>
               ) : (
-                'Preparando o agendador'
+                t('Preparando o agendador')
               )}
             </p>
             <span className="cine__progress">
@@ -285,7 +286,7 @@ export function Splash({ state }: { state: BackendState | null }) {
       </motion.div>
 
       <motion.p className="credit-line splash__credit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.9), duration: 0.8 }}>
-        {CREDITS}
+        {t(CREDITS)}
       </motion.p>
     </div>
   )

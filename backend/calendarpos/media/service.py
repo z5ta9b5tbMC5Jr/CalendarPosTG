@@ -23,6 +23,7 @@ from typing import Any
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from ..config import MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, ORPHAN_MEDIA_MAX_AGE_HOURS, THUMB_SIZE, Paths
+from ..i18n import _
 from ..rpc.errors import RpcError, not_found
 from ..storage.repositories import MediaRepo
 from ..timeutil import to_iso, utcnow
@@ -42,32 +43,34 @@ class MediaService:
         # filename sempre vem do banco (gerado por nós); ainda assim confinamos
         p = (self.paths.media / filename).resolve()
         if p.parent != self.paths.media.resolve():
-            raise RpcError("invalid_media", "Caminho de mídia inválido.")
+            raise RpcError("invalid_media", _("Caminho de mídia inválido."))
         return p
 
     def path_for(self, media_id: str) -> Path:
         row = self.repo.get(media_id)
         if row is None:
-            raise not_found("Mídia")
+            raise not_found(_("Mídia"))
         return self._file(row["filename"])
 
     def import_file(self, source: str) -> dict[str, Any]:
         src = Path(source)
         try:
             if not src.is_file():
-                raise RpcError("invalid_media", "Arquivo não encontrado.")
+                raise RpcError("invalid_media", _("Arquivo não encontrado."))
             size = src.stat().st_size
         except OSError as exc:
-            raise RpcError("invalid_media", "Não foi possível ler o arquivo.") from exc
+            raise RpcError("invalid_media", _("Não foi possível ler o arquivo.")) from exc
         if size <= 0 or size > MAX_IMAGE_BYTES:
-            raise RpcError("invalid_media", f"A imagem deve ter até {MAX_IMAGE_BYTES // (1024 * 1024)} MB.")
+            raise RpcError(
+                "invalid_media", _("A imagem deve ter até {mb} MB.", mb=MAX_IMAGE_BYTES // (1024 * 1024))
+            )
 
         try:
             with Image.open(src) as probe:
                 probe.verify()
             with Image.open(src) as img:
                 if img.format not in ALLOWED_FORMATS:
-                    raise RpcError("invalid_media", "Formato não suportado. Use JPG, PNG, WEBP, BMP ou GIF.")
+                    raise RpcError("invalid_media", _("Formato não suportado. Use JPG, PNG, WEBP, BMP ou GIF."))
                 img.load()
                 img = ImageOps.exif_transpose(img)
                 has_alpha = img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
@@ -80,7 +83,7 @@ class MediaService:
                     filename, mime, fmt, kw = f"{media_id}.jpg", "image/jpeg", "JPEG", {"quality": 95}
                 width, height = clean.size
                 if width < 10 or height < 10 or max(width, height) / min(width, height) > 20:
-                    raise RpcError("invalid_media", "Proporção/dimensões da imagem não aceitas pelo Telegram.")
+                    raise RpcError("invalid_media", _("Proporção/dimensões da imagem não aceitas pelo Telegram."))
 
                 dest = self._file(filename)
                 # Salvar sem passar exif/icc => metadados removidos
@@ -93,12 +96,12 @@ class MediaService:
             raise
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
             log.info("Imagem rejeitada: %s", exc.__class__.__name__)
-            raise RpcError("invalid_media", "O arquivo não é uma imagem válida ou é grande demais.") from exc
+            raise RpcError("invalid_media", _("O arquivo não é uma imagem válida ou é grande demais.")) from exc
 
         final_size = dest.stat().st_size
         if final_size > MAX_IMAGE_BYTES:
             dest.unlink(missing_ok=True)
-            raise RpcError("invalid_media", "A imagem ficou grande demais após o processamento.")
+            raise RpcError("invalid_media", _("A imagem ficou grande demais após o processamento."))
 
         self.repo.insert(media_id, filename, mime, final_size, width, height)
         row = self.repo.get(media_id)
@@ -117,7 +120,7 @@ class MediaService:
     def clone(self, media_id: str) -> dict[str, Any]:
         row = self.repo.get(media_id)
         if row is None:
-            raise not_found("Mídia")
+            raise not_found(_("Mídia"))
         new_id = uuid.uuid4().hex
         ext = Path(row["filename"]).suffix
         shutil.copyfile(self._file(row["filename"]), self._file(f"{new_id}{ext}"))

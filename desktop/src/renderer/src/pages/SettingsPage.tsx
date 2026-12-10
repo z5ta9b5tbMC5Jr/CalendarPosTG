@@ -32,18 +32,19 @@ import { Button } from '@/components/ui/Button'
 import { Segmented, Switch } from '@/components/ui/Controls'
 import { Card, PageHeader, Section } from '@/components/ui/Misc'
 import { errorMessage, rpc } from '@/lib/rpc'
+import { t, tk, type LangPref } from '@shared/i18n'
 import { useApp } from '@/store/app'
 import { useChats } from '@/store/chats'
 import { confirm } from '@/store/confirm'
 import { toast } from '@/store/toasts'
 
 const ACCENTS: { id: Accent; color: string; label: string }[] = [
-  { id: 'violet', color: '#8b5cf6', label: 'Violeta' },
-  { id: 'blue', color: '#3b82f6', label: 'Azul' },
-  { id: 'cyan', color: '#06b6d4', label: 'Ciano' },
-  { id: 'emerald', color: '#10b981', label: 'Esmeralda' },
-  { id: 'amber', color: '#f59e0b', label: 'Âmbar' },
-  { id: 'rose', color: '#f43f5e', label: 'Rosa' }
+  { id: 'violet', color: '#8b5cf6', label: tk('Violeta') },
+  { id: 'blue', color: '#3b82f6', label: tk('Azul') },
+  { id: 'cyan', color: '#06b6d4', label: tk('Ciano') },
+  { id: 'emerald', color: '#10b981', label: tk('Esmeralda') },
+  { id: 'amber', color: '#f59e0b', label: tk('Âmbar') },
+  { id: 'rose', color: '#f43f5e', label: tk('Rosa') }
 ]
 
 const GRACE_OPTIONS = [15, 30, 60, 180, 360, 720, 1440]
@@ -62,15 +63,15 @@ export function SettingsPage() {
   if (!settings) return null
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]): void => {
-    update({ [key]: value } as Partial<Settings>).catch((err) => toast.error('Não foi possível salvar', errorMessage(err)))
+    update({ [key]: value } as Partial<Settings>).catch((err) => toast.error(t('Não foi possível salvar'), errorMessage(err)))
   }
 
   const logout = async (): Promise<void> => {
     const ok = await confirm({
-      title: 'Desconectar conta?',
-      description: 'A sessão será encerrada neste computador. Posts agendados ficam salvos, mas só serão enviados após um novo login.',
-      checks: ['Entendo que o agendador ficará pausado até eu entrar novamente'],
-      confirmLabel: 'Desconectar',
+      title: t('Desconectar conta?'),
+      description: t('A sessão será encerrada neste computador. Posts agendados ficam salvos, mas só serão enviados após um novo login.'),
+      checks: [t('Entendo que o agendador ficará pausado até eu entrar novamente')],
+      confirmLabel: t('Desconectar'),
       danger: true,
       level: 'double'
     })
@@ -80,41 +81,55 @@ export function SettingsPage() {
       resetChats()
       setTelegram(st)
     } catch (err) {
-      toast.error('Falha ao sair', errorMessage(err))
+      toast.error(t('Falha ao sair'), errorMessage(err))
     }
   }
 
 
   return (
     <div className="page settings">
-      <PageHeader icon={<SettingsIcon size={22} />} title="Configurações" subtitle="Personalize a aparência e o comportamento do agendador." />
+      <PageHeader icon={<SettingsIcon size={22} />} title={t('Configurações')} subtitle={t('Personalize a aparência e o comportamento do agendador.')} />
 
       <div className="settings__grid">
         <Card className="settings__card">
-          <Section title={<><Palette size={16} /> Aparência</>}>
+          <Section title={<><Palette size={16} /> {t('Aparência')}</>}>
             <div className="setting-row">
-              <span>Tema</span>
+              <span>{t('Tema')}</span>
               <Segmented<ThemeMode>
                 layoutId="theme"
                 size="sm"
                 value={settings.theme}
                 onChange={(v) => set('theme', v)}
                 options={[
-                  { value: 'dark', label: 'Escuro', icon: <Moon size={13} /> },
-                  { value: 'light', label: 'Claro', icon: <Sun size={13} /> },
-                  { value: 'system', label: 'Sistema', icon: <Monitor size={13} /> }
+                  { value: 'dark', label: t('Escuro'), icon: <Moon size={13} /> },
+                  { value: 'light', label: t('Claro'), icon: <Sun size={13} /> },
+                  { value: 'system', label: t('Sistema'), icon: <Monitor size={13} /> }
                 ]}
               />
             </div>
             <div className="setting-row">
-              <span>Cor de destaque</span>
+              <span>{t('Idioma')}</span>
+              <Segmented<LangPref>
+                layoutId="language"
+                size="sm"
+                value={settings.language ?? 'system'}
+                onChange={(v) => set('language', v)}
+                options={[
+                  { value: 'system', label: t('Sistema'), icon: <Monitor size={13} /> },
+                  { value: 'pt-BR', label: 'Português' },
+                  { value: 'en', label: 'English' }
+                ]}
+              />
+            </div>
+            <div className="setting-row">
+              <span>{t('Cor de destaque')}</span>
               <div className="accent-picker">
                 {ACCENTS.map((a) => (
                   <button
                     key={a.id}
                     className={clsx('accent-swatch', settings.accent === a.id && 'is-active')}
                     style={{ background: a.color }}
-                    title={a.label}
+                    title={t(a.label)}
                     onClick={() => set('accent', a.id)}
                   >
                     {settings.accent === a.id && (
@@ -126,44 +141,44 @@ export function SettingsPage() {
                 ))}
               </div>
             </div>
-            <Switch checked={settings.reduceMotion} onChange={(v) => set('reduceMotion', v)} label="Reduzir animações" description="Desativa transições e efeitos de movimento" />
+            <Switch checked={settings.reduceMotion} onChange={(v) => set('reduceMotion', v)} label={t('Reduzir animações')} description={t('Desativa transições e efeitos de movimento')} />
           </Section>
         </Card>
 
         <Card className="settings__card">
-          <Section title={<><ShieldCheck size={16} /> Segurança das ações</>} description="Quantas etapas de confirmação antes de agendar, publicar ou apagar.">
+          <Section title={<><ShieldCheck size={16} /> {t('Segurança das ações')}</>} description={t('Quantas etapas de confirmação antes de agendar, publicar ou apagar.')}>
             <Segmented<ConfirmLevel>
               layoutId="confirm-level"
               value={settings.confirmLevel}
               onChange={(v) => set('confirmLevel', v)}
               options={[
-                { value: 'single', label: 'Simples' },
-                { value: 'double', label: 'Dupla' },
-                { value: 'triple', label: 'Tripla' }
+                { value: 'single', label: t('Simples') },
+                { value: 'double', label: t('Dupla') },
+                { value: 'triple', label: t('Tripla') }
               ]}
             />
             <p className="hint-line">
-              {settings.confirmLevel === 'single' && 'Revisão + botão de confirmar.'}
-              {settings.confirmLevel === 'double' && 'Revisão → checklist de verificação.'}
-              {settings.confirmLevel === 'triple' && 'Revisão → checklist → segurar para confirmar (recomendado).'}
+              {settings.confirmLevel === 'single' && t('Revisão + botão de confirmar.')}
+              {settings.confirmLevel === 'double' && t('Revisão → checklist de verificação.')}
+              {settings.confirmLevel === 'triple' && t('Revisão → checklist → segurar para confirmar (recomendado).')}
             </p>
           </Section>
         </Card>
 
         <Card className="settings__card">
-          <Section title={<><Bell size={16} /> Comportamento</>}>
-            <Switch checked={settings.closeToTray} onChange={(v) => set('closeToTray', v)} label="Manter na bandeja ao fechar" description="O agendador continua rodando em segundo plano (recomendado)" />
-            <Switch checked={settings.launchAtStartup} onChange={(v) => set('launchAtStartup', v)} label="Iniciar com o sistema" description="Abre minimizado na bandeja ao ligar o computador" />
-            <Switch checked={settings.notifications} onChange={(v) => set('notifications', v)} label="Notificações" description="Avisa quando posts são publicados, apagados ou falham" />
+          <Section title={<><Bell size={16} /> {t('Comportamento')}</>}>
+            <Switch checked={settings.closeToTray} onChange={(v) => set('closeToTray', v)} label={t('Manter na bandeja ao fechar')} description={t('O agendador continua rodando em segundo plano (recomendado)')} />
+            <Switch checked={settings.launchAtStartup} onChange={(v) => set('launchAtStartup', v)} label={t('Iniciar com o sistema')} description={t('Abre minimizado na bandeja ao ligar o computador')} />
+            <Switch checked={settings.notifications} onChange={(v) => set('notifications', v)} label={t('Notificações')} description={t('Avisa quando posts são publicados, apagados ou falham')} />
           </Section>
         </Card>
 
         <Card className="settings__card">
-          <Section title={<><Timer size={16} /> Agendador</>}>
+          <Section title={<><Timer size={16} /> {t('Agendador')}</>}>
             <div className="setting-row">
               <span>
-                Tolerância de atraso
-                <small className="subtle">Se o app estava fechado no horário, ainda envia até:</small>
+                {t('Tolerância de atraso')}
+                <small className="subtle">{t('Se o app estava fechado no horário, ainda envia até:')}</small>
               </span>
               <select className="select" value={settings.missedGraceMinutes} onChange={(e) => set('missedGraceMinutes', Number(e.target.value))}>
                 {GRACE_OPTIONS.map((m) => (
@@ -173,8 +188,8 @@ export function SettingsPage() {
                 ))}
               </select>
             </div>
-            <Switch checked={settings.defaultSilent} onChange={(v) => set('defaultSilent', v)} label="Silencioso por padrão" description="Novos posts começam com envio silencioso" />
-            <Switch checked={settings.defaultDisablePreview} onChange={(v) => set('defaultDisablePreview', v)} label="Sem prévia de links por padrão" />
+            <Switch checked={settings.defaultSilent} onChange={(v) => set('defaultSilent', v)} label={t('Silencioso por padrão')} description={t('Novos posts começam com envio silencioso')} />
+            <Switch checked={settings.defaultDisablePreview} onChange={(v) => set('defaultDisablePreview', v)} label={t('Sem prévia de links por padrão')} />
           </Section>
         </Card>
 
@@ -183,30 +198,30 @@ export function SettingsPage() {
         </Card>
 
         <Card className="settings__card">
-          <Section title={<><User size={16} /> Contas do Telegram</>}>
+          <Section title={<><User size={16} /> {t('Contas do Telegram')}</>}>
             <AccountsCard onLogout={() => void logout()} />
           </Section>
         </Card>
 
         <Card className="settings__card">
-          <Section title={<><ShieldCheck size={16} /> Privacidade e dados</>}>
+          <Section title={<><ShieldCheck size={16} /> {t('Privacidade e dados')}</>}>
             <div className={clsx('secure-note', !info?.secureStorage && 'is-warn')}>
               {info?.secureStorage ? <ShieldCheck size={18} /> : <ShieldAlert size={18} />}
               <div>
                 {info?.secureStorage
-                  ? 'Sessão e credenciais criptografadas com o cofre do sistema operacional.'
-                  : 'O cofre do sistema não está disponível: a chave fica em arquivo protegido. Instale/ative um keyring (Linux) para mais segurança.'}
+                  ? t('Sessão e credenciais criptografadas com o cofre do sistema operacional.')
+                  : t('O cofre do sistema não está disponível: a chave fica em arquivo protegido. Instale/ative um keyring (Linux) para mais segurança.')}
               </div>
             </div>
             <div className="setting-row">
               <span>
-                Pasta de dados
+                {t('Pasta de dados')}
                 <small className="subtle mono truncate" style={{ maxWidth: 360 }}>
                   {info?.dataDir}
                 </small>
               </span>
               <Button size="sm" icon={<FolderOpen size={14} />} onClick={() => void window.calendarpos.app.openDataDir()}>
-                Abrir
+                {t('Abrir')}
               </Button>
             </div>
           </Section>
@@ -230,11 +245,11 @@ export function SettingsPage() {
               CalendarPos<span className="accent-text">TG</span>
             </b>
             <span className="credits__author">
-              Desenvolvido por: <span className="credits__shine">{AUTHOR}</span>
+              {t('Desenvolvido por:')} <span className="credits__shine">{AUTHOR}</span>
             </span>
             <div className="credits__meta">
               <span className="chip-mini">v{info?.version ?? '—'}</span>
-              <span className="chip-mini">Licença MIT</span>
+              <span className="chip-mini">{t('Licença MIT')}</span>
               <span className="chip-mini">Electron {info?.electron ?? '—'}</span>
               <span className="chip-mini">{info?.platform ?? '—'}</span>
             </div>
@@ -242,13 +257,13 @@ export function SettingsPage() {
         </div>
         <div className="credits__actions">
           <button className="credits__btn" onClick={() => void window.calendarpos.app.openExternal(REPO_URL)}>
-            <Code2 size={15} /> Código-fonte
+            <Code2 size={15} /> {t('Código-fonte')}
           </button>
           <button className="credits__btn" onClick={() => void window.calendarpos.app.openExternal(RELEASES_URL)}>
-            <Sparkles size={15} /> Novidades
+            <Sparkles size={15} /> {t('Novidades')}
           </button>
           <button className="credits__btn" onClick={() => void window.calendarpos.app.openExternal(`${REPO_URL}/issues/new/choose`)}>
-            <Bug size={15} /> Reportar problema
+            <Bug size={15} /> {t('Reportar problema')}
           </button>
         </div>
       </motion.footer>

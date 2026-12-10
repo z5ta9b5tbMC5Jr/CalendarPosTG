@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..i18n import _
+
 
 class RpcError(Exception):
     def __init__(self, code: str, message: str, data: dict[str, Any] | None = None) -> None:
@@ -27,5 +29,6 @@ def invalid(message: str, field: str | None = None) -> RpcError:
     return RpcError("invalid_params", message, {"field": field} if field else None)
 
 
-def not_found(what: str = "Registro") -> RpcError:
-    return RpcError("not_found", f"{what} não encontrado.")
+def not_found(what: str | None = None) -> RpcError:
+    """`what` já traduzido, ex.: not_found(_("Pasta")) → "Pasta não encontrado."."""
+    return RpcError("not_found", _("{what} não encontrado.", what=what or _("Registro")))

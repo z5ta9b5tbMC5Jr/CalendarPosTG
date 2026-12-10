@@ -3,6 +3,7 @@
  * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
  */
 
+import { t } from '@shared/i18n'
 import { errorMessage } from '@/lib/rpc'
 import { useApp } from '@/store/app'
 import { useTemplates } from '@/store/templates'
@@ -16,11 +17,11 @@ export function useUseTemplate(): (id: number) => Promise<void> {
   return async (id) => {
     try {
       const post = await prepare(id)
-      const name = templates.find((t) => t.id === id)?.name ?? 'Modelo'
+      const name = templates.find((x) => x.id === id)?.name ?? t('Modelo')
       navigate('composer', { composer: { template: post, templateName: name } })
-      toast.info(`Modelo “${name}” aplicado`, 'Ajuste o que quiser, escolha a data e agende.')
+      toast.info(t('Modelo “{name}” aplicado', { name }), t('Ajuste o que quiser, escolha a data e agende.'))
     } catch (err) {
-      toast.error('Não foi possível usar o modelo', errorMessage(err))
+      toast.error(t('Não foi possível usar o modelo'), errorMessage(err))
     }
   }
 }

@@ -25,6 +25,7 @@ import { Kbd } from '@/components/ui/Misc'
 import { Popover } from '@/components/ui/Popover'
 import { countCustomEmoji, isSafeUrl, telegramLength } from '@/lib/markup'
 import { useApp } from '@/store/app'
+import { intlLocale, t, tk, tn } from '@shared/i18n'
 import { EmojiPicker } from './EmojiPicker'
 import { SourceInput, type SourceInputHandle } from './SourceInput'
 
@@ -39,14 +40,14 @@ interface Tool {
 }
 
 const TOOLS: Tool[] = [
-  { id: 'b', label: 'Negrito', shortcut: 'Ctrl+B', icon: <Bold size={16} />, action: { kind: 'wrap', marker: '**' } },
-  { id: 'i', label: 'Itálico', shortcut: 'Ctrl+I', icon: <Italic size={16} />, action: { kind: 'wrap', marker: '__' } },
-  { id: 'u', label: 'Sublinhado', shortcut: 'Ctrl+U', icon: <Underline size={16} />, action: { kind: 'wrap', marker: '++' } },
-  { id: 's', label: 'Tachado', shortcut: 'Ctrl+Shift+X', icon: <Strikethrough size={16} />, action: { kind: 'wrap', marker: '~~' } },
-  { id: 'spoiler', label: 'Spoiler', shortcut: 'Ctrl+Shift+P', icon: <EyeOff size={16} />, action: { kind: 'wrap', marker: '||' } },
-  { id: 'code', label: 'Código', shortcut: 'Ctrl+Shift+M', icon: <Code size={16} />, action: { kind: 'wrap', marker: '`' } },
-  { id: 'pre', label: 'Bloco de código', shortcut: '', icon: <SquareCode size={16} />, action: { kind: 'block' } },
-  { id: 'quote', label: 'Citação', shortcut: 'Ctrl+Shift+.', icon: <Quote size={16} />, action: { kind: 'quote' } }
+  { id: 'b', label: tk('Negrito'), shortcut: 'Ctrl+B', icon: <Bold size={16} />, action: { kind: 'wrap', marker: '**' } },
+  { id: 'i', label: tk('Itálico'), shortcut: 'Ctrl+I', icon: <Italic size={16} />, action: { kind: 'wrap', marker: '__' } },
+  { id: 'u', label: tk('Sublinhado'), shortcut: 'Ctrl+U', icon: <Underline size={16} />, action: { kind: 'wrap', marker: '++' } },
+  { id: 's', label: tk('Tachado'), shortcut: 'Ctrl+Shift+X', icon: <Strikethrough size={16} />, action: { kind: 'wrap', marker: '~~' } },
+  { id: 'spoiler', label: tk('Spoiler'), shortcut: 'Ctrl+Shift+P', icon: <EyeOff size={16} />, action: { kind: 'wrap', marker: '||' } },
+  { id: 'code', label: tk('Código'), shortcut: 'Ctrl+Shift+M', icon: <Code size={16} />, action: { kind: 'wrap', marker: '`' } },
+  { id: 'pre', label: tk('Bloco de código'), shortcut: '', icon: <SquareCode size={16} />, action: { kind: 'block' } },
+  { id: 'quote', label: tk('Citação'), shortcut: 'Ctrl+Shift+.', icon: <Quote size={16} />, action: { kind: 'quote' } }
 ]
 
 /** Troca um trecho do texto (entra no desfazer do editor). */
@@ -172,22 +173,23 @@ export function Editor({
     else apply(action)
   }
 
+  const w = t('texto')
   const urlValid = link.url.trim() === '' || isSafeUrl(link.url.trim())
 
   return (
     <div className={clsx('editor', over && 'is-over')}>
       <div className="editor__toolbar">
-        {TOOLS.map((t, i) => (
-          <span key={t.id} className="row" style={{ gap: 0 }}>
+        {TOOLS.map((tool, i) => (
+          <span key={tool.id} className="row" style={{ gap: 0 }}>
             {(i === 5 || i === 7) && <span className="editor__sep" />}
             <button
               type="button"
               className="editor__tool"
-              title={`${t.label}${t.shortcut ? ` (${t.shortcut})` : ''}`}
+              title={`${t(tool.label)}${tool.shortcut ? ` (${tool.shortcut})` : ''}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => apply(t.action)}
+              onClick={() => apply(tool.action)}
             >
-              {t.icon}
+              {tool.icon}
             </button>
           </span>
         ))}
@@ -196,7 +198,7 @@ export function Editor({
           ref={linkBtn}
           type="button"
           className="editor__tool"
-          title="Link (Ctrl+K)"
+          title={t('Link (Ctrl+K)')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={openLink}
         >
@@ -206,14 +208,14 @@ export function Editor({
           ref={emojiBtn}
           type="button"
           className={clsx('editor__tool', emojiOpen && 'is-active')}
-          title="Emojis"
+          title={t('Emojis')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setEmojiOpen((o) => !o)}
         >
           <Smile size={16} />
         </button>
         <div className="grow" />
-        <button ref={helpBtn} type="button" className="editor__tool" title="Guia de formatação" onClick={() => setHelpOpen((o) => !o)}>
+        <button ref={helpBtn} type="button" className="editor__tool" title={t('Guia de formatação')} onClick={() => setHelpOpen((o) => !o)}>
           <HelpCircle size={16} />
         </button>
       </div>
@@ -222,12 +224,13 @@ export function Editor({
 
       <div className="editor__footer">
         {customCount > 0 && !premium ? (
-          <span className="editor__warn" title="Sem Premium o Telegram mostra o emoji comum no lugar">
-            <Crown size={13} /> {customCount} emoji(s) Premium: sua conta não é Premium, eles sairão como emoji comum.
+          <span className="editor__warn" title={t('Sem Premium o Telegram mostra o emoji comum no lugar')}>
+            <Crown size={13} />{' '}
+            {tn(customCount, '{n} emoji Premium: sua conta não é Premium, ele sairá como emoji comum.', '{n} emojis Premium: sua conta não é Premium, eles sairão como emoji comum.')}
           </span>
         ) : (
           <span className="subtle">
-            Dica: selecione um trecho e use <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd>, <Kbd>I</Kbd>, <Kbd>U</Kbd>…
+            {t('Dica: selecione um trecho e use')} <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd>, <Kbd>I</Kbd>, <Kbd>U</Kbd>…
           </span>
         )}
         <div className="grow" />
@@ -247,7 +250,7 @@ export function Editor({
               style={{ transition: 'stroke-dasharray 200ms' }}
             />
           </svg>
-          {length.toLocaleString('pt-BR')} / {limit.toLocaleString('pt-BR')}
+          {length.toLocaleString(intlLocale())} / {limit.toLocaleString(intlLocale())}
         </span>
       </div>
 
@@ -264,40 +267,40 @@ export function Editor({
             confirmLink()
           }}
         >
-          <Field label="Texto" value={link.text} onChange={(e) => setLink((l) => ({ ...l, text: e.target.value }))} placeholder="Texto do link" />
+          <Field label={t('Texto')} value={link.text} onChange={(e) => setLink((l) => ({ ...l, text: e.target.value }))} placeholder={t('Texto do link')} />
           <Field
-            label="Endereço"
+            label={t('Endereço')}
             value={link.url}
             autoFocus
             onChange={(e) => setLink((l) => ({ ...l, url: e.target.value }))}
             placeholder="https://"
-            error={urlValid ? null : 'Use http(s)://, tg:// ou mailto:'}
+            error={urlValid ? null : t('Use http(s)://, tg:// ou mailto:')}
           />
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button size="sm" variant="ghost" type="button" onClick={() => setLink((l) => ({ ...l, open: false }))}>
-              Cancelar
+              {t('Cancelar')}
             </Button>
             <Button size="sm" variant="primary" type="submit" disabled={!link.url.trim() || !urlValid}>
-              Inserir link
+              {t('Inserir link')}
             </Button>
           </div>
         </form>
       </Popover>
 
       <Popover anchor={helpBtn} open={helpOpen} onClose={() => setHelpOpen(false)} placement="bottom-end" className="help-popover">
-        <h4>Formatação suportada</h4>
+        <h4>{t('Formatação suportada')}</h4>
         <table>
           <tbody>
-            <tr><td><code>**texto**</code></td><td><b>negrito</b></td></tr>
-            <tr><td><code>__texto__</code></td><td><i>itálico</i></td></tr>
-            <tr><td><code>++texto++</code></td><td><u>sublinhado</u></td></tr>
-            <tr><td><code>~~texto~~</code></td><td><s>tachado</s></td></tr>
-            <tr><td><code>||texto||</code></td><td>spoiler</td></tr>
-            <tr><td><code>`código`</code></td><td><code>monoespaçado</code></td></tr>
-            <tr><td><code>```bloco```</code></td><td>bloco de código</td></tr>
-            <tr><td><code>[texto](url)</code></td><td>link</td></tr>
-            <tr><td><code>&gt; texto</code></td><td>citação</td></tr>
-            <tr><td><code>\*</code></td><td>escapa um marcador</td></tr>
+            <tr><td><code>**{w}**</code></td><td><b>{t('negrito')}</b></td></tr>
+            <tr><td><code>__{w}__</code></td><td><i>{t('itálico')}</i></td></tr>
+            <tr><td><code>++{w}++</code></td><td><u>{t('sublinhado')}</u></td></tr>
+            <tr><td><code>~~{w}~~</code></td><td><s>{t('tachado')}</s></td></tr>
+            <tr><td><code>||{w}||</code></td><td>{t('spoiler')}</td></tr>
+            <tr><td><code>`{t('código')}`</code></td><td><code>{t('monoespaçado')}</code></td></tr>
+            <tr><td><code>```{t('bloco')}```</code></td><td>{t('bloco de código')}</td></tr>
+            <tr><td><code>[{w}](url)</code></td><td>{t('link')}</td></tr>
+            <tr><td><code>&gt; {w}</code></td><td>{t('citação')}</td></tr>
+            <tr><td><code>\*</code></td><td>{t('escapa um marcador')}</td></tr>
           </tbody>
         </table>
       </Popover>

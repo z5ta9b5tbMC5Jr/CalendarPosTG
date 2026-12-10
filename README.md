@@ -1,5 +1,7 @@
 <div align="center">
 
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
 <img src="docs/assets/banner.webp" alt="CalendarPosTG — agende posts no Telegram com a sua conta" width="100%">
 
 <br>
@@ -24,6 +26,7 @@
 > to your channels and groups **using your own account**: text, images, emojis and every Telegram formatting,
 > with a live preview, optional auto-deletion, autosaved drafts and multi-step confirmations.
 > Everything is stored locally in SQLite, and your session is encrypted with your OS keychain.
+> **[Read the full README in English →](README.en.md)**
 
 <br>
 
@@ -84,6 +87,12 @@
     <td valign="top">
       <h3>💾 100% local</h3>
       Banco SQLite no seu PC e sessão criptografada pelo cofre do sistema. Nada passa por servidores de terceiros, só pelo Telegram.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <h3>🌐 Português e inglês</h3>
+      Interface em português e em inglês. O app segue o idioma do sistema automaticamente, e você pode trocar quando quiser em Configurações.
     </td>
   </tr>
 </table>
@@ -298,7 +307,7 @@ Cada post tem um menu `⋯` com as ações que fazem sentido para ele: **Editar,
     <td width="50%" valign="top"><img src="docs/assets/composer-light.webp" alt="Tema claro"></td>
   </tr>
   <tr>
-    <td valign="top"><sub><b>Configurações</b>: tema, cor de destaque, nível de confirmação, bandeja do sistema, iniciar com o computador, notificações e tolerância de atraso.</sub></td>
+    <td valign="top"><sub><b>Configurações</b>: idioma, tema, cor de destaque, nível de confirmação, bandeja do sistema, iniciar com o computador, notificações e tolerância de atraso.</sub></td>
     <td valign="top"><sub><b>Tema claro</b>, escuro ou seguindo o sistema, com 6 cores de destaque.</sub></td>
   </tr>
 </table>

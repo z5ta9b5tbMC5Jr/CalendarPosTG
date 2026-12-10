@@ -5,6 +5,7 @@
 
 import { create } from 'zustand'
 import type { Post, Template, TemplateInput } from '@shared/types'
+import { t } from '@shared/i18n'
 import { rpc } from '@/lib/rpc'
 import { useChats } from './chats'
 
@@ -26,7 +27,7 @@ interface TemplatesState {
   closeAsk: () => void
 }
 
-const put = (list: Template[], t: Template): Template[] => [t, ...list.filter((x) => x.id !== t.id)]
+const put = (list: Template[], tpl: Template): Template[] => [tpl, ...list.filter((x) => x.id !== tpl.id)]
 
 export const useTemplates = create<TemplatesState>((set) => ({
   list: [],
@@ -103,5 +104,5 @@ export function suggestName(source: string): string {
     .replace(/[*_~|`>#]+/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-  return plain.slice(0, 40) || 'Meu modelo'
+  return plain.slice(0, 40) || t('Meu modelo')
 }

@@ -11,6 +11,7 @@ import { errorMessage } from '@/lib/rpc'
 import { useApp } from '@/store/app'
 import { useCustomEmoji } from '@/store/customEmoji'
 import { HScroll } from '@/components/ui/HScroll'
+import { t } from '@shared/i18n'
 import { CustomEmoji } from './CustomEmoji'
 
 /** Aba "Premium" do seletor: os pacotes de emojis adicionados à conta do Telegram */
@@ -33,7 +34,7 @@ export function PremiumEmojiPanel({ onPick }: { onPick: (e: Item) => void }) {
     setError(null)
     try {
       const list = await loadPacks(force)
-      setTab((t) => ((t === 'recent' && recent.length) || list.some((p) => p.id === t) ? t : (list[0]?.id ?? '')))
+      setTab((cur) => ((cur === 'recent' && recent.length) || list.some((p) => p.id === cur) ? cur : (list[0]?.id ?? '')))
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -53,24 +54,24 @@ export function PremiumEmojiPanel({ onPick }: { onPick: (e: Item) => void }) {
     loadPack(tab).catch((err) => setError(errorMessage(err)))
   }, [tab, packItems, loadPack])
 
-  if (!authorized) return <Locked title="Conecte sua conta do Telegram" text="Os emojis Premium vêm dos pacotes adicionados à sua conta." />
+  if (!authorized) return <Locked title={t('Conecte sua conta do Telegram')} text={t('Os emojis Premium vêm dos pacotes adicionados à sua conta.')} />
   if (!premium)
     return (
       <Locked
-        title="Exclusivo do Telegram Premium"
-        text="Sua conta precisa ser Premium para usar emojis personalizados. Assine pelo app do Telegram e reconecte aqui."
+        title={t('Exclusivo do Telegram Premium')}
+        text={t('Sua conta precisa ser Premium para usar emojis personalizados. Assine pelo app do Telegram e reconecte aqui.')}
       />
     )
 
   const items = tab === 'recent' ? recent : (packItems[tab] ?? null)
-  const label = tab === 'recent' ? 'Usados recentemente' : (packs?.find((p) => p.id === tab)?.title ?? '')
+  const label = tab === 'recent' ? t('Usados recentemente') : (packs?.find((p) => p.id === tab)?.title ?? '')
 
   return (
     <div className="premium-emoji">
       <div className="premium-emoji__bar">
         <HScroll className="premium-emoji__packs">
         {recent.length > 0 && (
-          <button className={clsx('premium-emoji__pack', tab === 'recent' && 'is-active')} onClick={() => setTab('recent')} title="Recentes">
+          <button className={clsx('premium-emoji__pack', tab === 'recent' && 'is-active')} onClick={() => setTab('recent')} title={t('Recentes')}>
             <Clock size={16} />
           </button>
         )}
@@ -84,7 +85,7 @@ export function PremiumEmojiPanel({ onPick }: { onPick: (e: Item) => void }) {
           </button>
         ))}
         </HScroll>
-        <button className="premium-emoji__pack premium-emoji__refresh" onClick={() => void refresh(true)} title="Atualizar pacotes" disabled={busy}>
+        <button className="premium-emoji__pack premium-emoji__refresh" onClick={() => void refresh(true)} title={t('Atualizar pacotes')} disabled={busy}>
           <RefreshCw size={14} className={busy ? 'spin' : undefined} />
         </button>
       </div>
@@ -92,7 +93,8 @@ export function PremiumEmojiPanel({ onPick }: { onPick: (e: Item) => void }) {
         <div className="premium-emoji__empty">{error}</div>
       ) : packs && packs.length === 0 ? (
         <div className="premium-emoji__empty">
-          Nenhum pacote de emojis na sua conta. Adicione pelo Telegram (abra um emoji Premium e toque em “Adicionar”) e clique em <RefreshCw size={12} />.
+          {t('Nenhum pacote de emojis na sua conta. Adicione pelo Telegram (abra um emoji Premium e toque em “Adicionar”) e clique em')}{' '}
+          <RefreshCw size={12} />.
         </div>
       ) : !items ? (
         <div className="premium-emoji__empty">

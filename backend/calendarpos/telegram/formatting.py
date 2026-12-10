@@ -111,7 +111,7 @@ class _Parser(HTMLParser):
         for i in range(len(self._stack) - 1, -1, -1):
             if self._stack[i][0] == tag:
                 while len(self._stack) > i:
-                    _, entity = self._stack.pop()
+                    _tag, entity = self._stack.pop()
                     self._close(entity)
                 return
 
@@ -125,7 +125,7 @@ class _Parser(HTMLParser):
 
     def finish(self) -> None:
         while self._stack:
-            _, entity = self._stack.pop()
+            _tag, entity = self._stack.pop()
             self._close(entity)
 
 

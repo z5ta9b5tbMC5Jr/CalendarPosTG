@@ -49,6 +49,7 @@ SETTINGS_SCHEMA: dict[str, tuple[Any, Any]] = {
     "defaultDisablePreview": (False, bool),
     "reduceMotion": (False, bool),
     "autoUpdate": (True, bool),
+    "language": ("system", ("system", "pt-BR", "en")),
 }
 
 

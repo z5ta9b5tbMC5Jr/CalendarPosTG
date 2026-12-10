@@ -17,6 +17,7 @@ import type { Chat, ChatKind, TargetDeleteMode } from '@shared/types'
 import { ChatAvatar } from '@/components/ui/Avatar'
 import { useNow } from '@/hooks/useNow'
 import { countdown, fmt, friendlyDateTime } from '@/lib/format'
+import { getLang, t, tk } from '@shared/i18n'
 import { DateTimePicker } from './DateTimePicker'
 
 export interface TargetTiming {
@@ -25,7 +26,13 @@ export interface TargetTiming {
   deleteAt: Date | null
 }
 
-const KIND: Record<ChatKind, string> = { channel: 'Canal', megagroup: 'Supergrupo', group: 'Grupo', self: 'Salvas' }
+const KIND: Record<ChatKind, string> = { channel: tk('Canal'), megagroup: tk('Supergrupo'), group: tk('Grupo'), self: tk('Salvas') }
+
+/** "Hoje, 14:30" dentro de uma frase ("hoje, 14:30"; em inglês só Today/Tomorrow/Yesterday ficam minúsculos) */
+function inlineWhen(d: Date): string {
+  const s = friendlyDateTime(d)
+  return getLang() === 'en' ? s.replace(/^(Today|Tomorrow|Yesterday)\b/, (m) => m.toLowerCase()) : s.toLowerCase()
+}
 const STAGGER = [
   { min: 5, label: '5 min' },
   { min: 15, label: '15 min' },
@@ -60,6 +67,8 @@ export function TargetSchedule({
   const first = sends.length ? new Date(Math.min(...sends.map((d) => d.getTime()))) : null
   const last = sends.length ? new Date(Math.max(...sends.map((d) => d.getTime()))) : null
   const start = base ?? first
+  const en = getLang() === 'en'
+  const dayTime = en ? 'MM/dd HH:mm' : 'dd/MM HH:mm'
 
   const stagger = (minutes: number): void => {
     if (!start) return
@@ -90,32 +99,34 @@ export function TargetSchedule({
       <div className="tsched__inner">
         <div className="tsched__head">
           <div className="tsched__title">
-            <CalendarClock size={15} /> Horário de cada destino
+            <CalendarClock size={15} /> {t('Horário de cada destino')}
             {first && last && (
               <span className="tsched__range">
-                {first.getTime() === last.getTime() ? `todos ${friendlyDateTime(first).toLowerCase()}` : `de ${fmt(first, "dd/MM HH:mm")} até ${fmt(last, "dd/MM HH:mm")}`}
+                {first.getTime() === last.getTime()
+                  ? t('todos {when}', { when: inlineWhen(first) })
+                  : t('de {from} até {to}', { from: fmt(first, dayTime), to: fmt(last, dayTime) })}
               </span>
             )}
           </div>
           <div className="tsched__tools">
             <span className="subtle">
-              <AlignVerticalSpaceAround size={13} /> Escalonar a cada
+              <AlignVerticalSpaceAround size={13} /> {t('Escalonar a cada')}
             </span>
             {STAGGER.map((s) => (
-              <button key={s.min} type="button" className="chip" onClick={() => stagger(s.min)} disabled={!start} title={`Um destino a cada ${s.label}, a partir do horário base`}>
+              <button key={s.min} type="button" className="chip" onClick={() => stagger(s.min)} disabled={!start} title={t('Um destino a cada {interval}, a partir do horário base', { interval: s.label })}>
                 {s.label}
               </button>
             ))}
-            <button type="button" className="chip" onClick={equalize} disabled={!start} title="Todos no horário base">
-              <Equal size={12} /> Igualar
+            <button type="button" className="chip" onClick={equalize} disabled={!start} title={t('Todos no horário base')}>
+              <Equal size={12} /> {t('Igualar')}
             </button>
           </div>
         </div>
 
         <ol className="tsched__list">
           {chats.map((c, i) => {
-            const t = timings[c.id] ?? { sendAt: null, deleteMode: 'default' as const, deleteAt: null }
-            const del = !t.sendAt ? null : t.deleteMode === 'none' ? null : t.deleteMode === 'at' ? t.deleteAt : defaultDelete(t.sendAt)
+            const tm = timings[c.id] ?? { sendAt: null, deleteMode: 'default' as const, deleteAt: null }
+            const del = !tm.sendAt ? null : tm.deleteMode === 'none' ? null : tm.deleteMode === 'at' ? tm.deleteAt : defaultDelete(tm.sendAt)
             const err = errors[c.id]
             return (
               <motion.li
@@ -132,39 +143,39 @@ export function TargetSchedule({
                   <div className="tsched__chat-text">
                     <span className="truncate">{c.title}</span>
                     <small>
-                      {KIND[c.kind]}
-                      {t.sendAt && !isBefore(t.sendAt, now) && <> · em {countdown(t.sendAt, now)}</>}
+                      {t(KIND[c.kind])}
+                      {tm.sendAt && !isBefore(tm.sendAt, now) && <> · {t('em {time}', { time: countdown(tm.sendAt, now) })}</>}
                     </small>
                   </div>
                 </div>
                 <div className="tsched__send">
-                  <DateTimePicker compact value={t.sendAt} onChange={(d) => onChange(c.id, { sendAt: d })} min={new Date()} invalid={touched && !!err} />
+                  <DateTimePicker compact value={tm.sendAt} onChange={(d) => onChange(c.id, { sendAt: d })} min={new Date()} invalid={touched && !!err} />
                 </div>
                 <div className="tsched__delete">
                   <span className="tsched__delete-label">
-                    <Trash2 size={13} /> Exclusão
+                    <Trash2 size={13} /> {t('Exclusão')}
                   </span>
                   <select
                     className="select select--sm"
-                    value={t.deleteMode}
+                    value={tm.deleteMode}
                     onChange={(e) => onChange(c.id, { deleteMode: e.target.value as TargetDeleteMode })}
-                    aria-label={`Exclusão em ${c.title}`}
+                    aria-label={t('Exclusão em {name}', { name: c.title })}
                   >
-                    <option value="default">Padrão</option>
-                    <option value="none">Não apagar</option>
-                    <option value="at">Data própria</option>
+                    <option value="default">{t('Padrão')}</option>
+                    <option value="none">{t('Não apagar')}</option>
+                    <option value="at">{t('Data própria')}</option>
                   </select>
-                  {t.deleteMode === 'at' ? (
+                  {tm.deleteMode === 'at' ? (
                     <DateTimePicker
                       compact
-                      value={t.deleteAt}
+                      value={tm.deleteAt}
                       onChange={(d) => onChange(c.id, { deleteAt: d })}
-                      min={t.sendAt ?? new Date()}
-                      placeholder="Quando apagar"
+                      min={tm.sendAt ?? new Date()}
+                      placeholder={t('Quando apagar')}
                       invalid={touched && !!err}
                     />
                   ) : (
-                    <span className="tsched__delete-info">{del ? `apaga ${fmt(del, "dd/MM 'às' HH:mm")}` : 'não será apagado'}</span>
+                    <span className="tsched__delete-info">{del ? t('apaga {when}', { when: fmt(del, en ? "MM/dd 'at' HH:mm" : "dd/MM 'às' HH:mm") }) : t('não será apagado')}</span>
                   )}
                 </div>
                 {touched && err && <p className="field__error tsched__error">{err}</p>}

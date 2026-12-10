@@ -5,6 +5,7 @@
 
 import { ImageIcon, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { t, tn } from '@shared/i18n'
 import { Button } from '@/components/ui/Button'
 import { Segmented, Switch } from '@/components/ui/Controls'
 import { Field } from '@/components/ui/Field'
@@ -38,17 +39,17 @@ export function SaveTemplateHost() {
   }, [request])
 
   if (!request) return null
-  const replacing = mode === 'replace' ? templates.find((t) => t.id === replaceId) : undefined
+  const replacing = mode === 'replace' ? templates.find((x) => x.id === replaceId) : undefined
 
   const submit = async (): Promise<void> => {
     const finalName = replacing ? replacing.name : name.trim()
     if (!finalName) {
-      setError('Dê um nome para o modelo.')
+      setError(t('Dê um nome para o modelo.'))
       return
     }
     setBusy(true)
     try {
-      const t = await save({
+      const saved = await save({
         id: replacing?.id,
         name: finalName,
         source: request.source,
@@ -58,7 +59,7 @@ export function SaveTemplateHost() {
         topics: withTargets ? request.topics : [],
         mediaIds: request.mediaIds
       })
-      toast.success(replacing ? 'Modelo atualizado' : 'Modelo salvo', `"${t.name}" está em Postagens › Modelos.`)
+      toast.success(replacing ? t('Modelo atualizado') : t('Modelo salvo'), t('"{name}" está em Postagens › Modelos.', { name: saved.name }))
       close()
     } catch (err) {
       setError(errorMessage(err))
@@ -75,16 +76,16 @@ export function SaveTemplateHost() {
           <Star size={22} />
         </div>
         <div className="grow">
-          <h2>Salvar como modelo</h2>
-          <p className="muted">Reutilize este post quantas vezes quiser e mude só o que for diferente. As imagens são guardadas junto com o modelo.</p>
+          <h2>{t('Salvar como modelo')}</h2>
+          <p className="muted">{t('Reutilize este post quantas vezes quiser e mude só o que for diferente. As imagens são guardadas junto com o modelo.')}</p>
         </div>
       </div>
       <div className="confirm__body col" style={{ gap: 14 }}>
         <div className="template-save__preview">
-          <p className={text ? '' : 'subtle'}>{text || 'Somente imagem'}</p>
+          <p className={text ? '' : 'subtle'}>{text || t('Somente imagem')}</p>
           {request.mediaIds.length > 0 && (
             <span className="chip-mini">
-              <ImageIcon size={11} /> {request.mediaIds.length} imagem(ns)
+              <ImageIcon size={11} /> {tn(request.mediaIds.length, '{n} imagem', '{n} imagens')}
             </span>
           )}
         </div>
@@ -95,15 +96,15 @@ export function SaveTemplateHost() {
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'new', label: 'Novo modelo' },
-              { value: 'replace', label: 'Atualizar um existente' }
+              { value: 'new', label: t('Novo modelo') },
+              { value: 'replace', label: t('Atualizar um existente') }
             ]}
           />
         )}
         {mode === 'new' ? (
           <Field
-            label="Nome do modelo"
-            placeholder="Ex.: Anúncio curso de inglês"
+            label={t('Nome do modelo')}
+            placeholder={t('Ex.: Anúncio curso de inglês')}
             maxLength={60}
             value={name}
             autoFocus
@@ -117,12 +118,12 @@ export function SaveTemplateHost() {
         ) : (
           <div className="col" style={{ gap: 6 }}>
             <span className="field__label" style={{ margin: 0 }}>
-              Substituir o conteúdo de
+              {t('Substituir o conteúdo de')}
             </span>
             <select className="select" value={replaceId ?? ''} onChange={(e) => setReplaceId(Number(e.target.value))}>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              {templates.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
                 </option>
               ))}
             </select>
@@ -133,21 +134,25 @@ export function SaveTemplateHost() {
           checked={withTargets}
           disabled={!request.targets.length}
           onChange={setWithTargets}
-          label="Guardar também os destinos"
+          label={t('Guardar também os destinos')}
           description={
             request.targets.length
-              ? `${request.targets.length} canal(is)/grupo(s) já vêm marcados ao usar o modelo`
-              : 'Este conteúdo ainda não tem destinos'
+              ? tn(
+                  request.targets.length,
+                  '{n} canal/grupo já vem marcado ao usar o modelo',
+                  '{n} canais/grupos já vêm marcados ao usar o modelo'
+                )
+              : t('Este conteúdo ainda não tem destinos')
           }
         />
       </div>
       <div className="confirm__foot">
         <div className="grow" />
         <Button variant="ghost" onClick={close}>
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button variant="primary" icon={<Star size={15} />} loading={busy} onClick={() => void submit()}>
-          {replacing ? 'Atualizar modelo' : 'Salvar modelo'}
+          {replacing ? t('Atualizar modelo') : t('Salvar modelo')}
         </Button>
       </div>
     </Modal>

@@ -6,6 +6,7 @@
 import clsx from 'clsx'
 import { motion, useAnimationControls } from 'motion/react'
 import { Fingerprint } from 'lucide-react'
+import { t } from '@shared/i18n'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 /**
@@ -75,7 +76,7 @@ export function HoldButton({
       <motion.span className="hold-btn__fill" initial={{ scaleX: 0 }} animate={controls} />
       <span className="hold-btn__content">
         <Fingerprint size={18} />
-        {done ? 'Confirmado!' : holding ? 'Continue segurando…' : children}
+        {done ? t('Confirmado!') : holding ? t('Continue segurando…') : children}
       </span>
     </button>
   )

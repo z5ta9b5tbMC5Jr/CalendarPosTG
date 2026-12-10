@@ -3,6 +3,8 @@
  * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
  */
 
+// Primeiro de tudo: o idioma (as telas leem textos ao carregar)
+import './lib/bootLang'
 import '@fontsource-variable/inter'
 import './styles/tokens.css'
 import './styles/base.css'

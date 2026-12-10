@@ -10,6 +10,7 @@ import { ActivityItem } from '@/components/posts/ActivityItem'
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { Card, EmptyState, PageHeader } from '@/components/ui/Misc'
+import { getLang, t } from '@shared/i18n'
 import { fmt } from '@/lib/format'
 import { errorMessage } from '@/lib/rpc'
 import { useActivity } from '@/store/activity'
@@ -32,7 +33,7 @@ export function ActivityPage() {
   const groups = useMemo(() => {
     const out: { day: string; items: ActivityEntry[] }[] = []
     for (const it of filtered) {
-      const d = fmt(it.ts, "EEEE, d 'de' MMMM")
+      const d = fmt(it.ts, getLang() === 'en' ? 'EEEE, MMMM d' : "EEEE, d 'de' MMMM")
       const last = out.at(-1)
       if (last?.day === d) last.items.push(it)
       else out.push({ day: d, items: [it] })
@@ -42,18 +43,18 @@ export function ActivityPage() {
 
   const onClear = async (): Promise<void> => {
     const ok = await confirm({
-      title: 'Limpar histórico?',
-      description: 'Todo o registro de atividades será apagado. Os posts não são afetados.',
-      confirmLabel: 'Limpar',
+      title: t('Limpar histórico?'),
+      description: t('Todo o registro de atividades será apagado. Os posts não são afetados.'),
+      confirmLabel: t('Limpar'),
       danger: true,
       level: 'single'
     })
     if (!ok) return
     try {
       await clear()
-      toast.success('Histórico limpo')
+      toast.success(t('Histórico limpo'))
     } catch (err) {
-      toast.error('Falha', errorMessage(err))
+      toast.error(t('Falha'), errorMessage(err))
     }
   }
 
@@ -61,12 +62,12 @@ export function ActivityPage() {
     <div className="page">
       <PageHeader
         icon={<Activity size={22} />}
-        title="Atividade"
-        subtitle="Tudo o que o agendador fez: envios, exclusões, falhas e alterações."
+        title={t('Atividade')}
+        subtitle={t('Tudo o que o agendador fez: envios, exclusões, falhas e alterações.')}
         actions={
           items.length > 0 && (
             <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => void onClear()}>
-              Limpar histórico
+              {t('Limpar histórico')}
             </Button>
           )
         }
@@ -77,15 +78,15 @@ export function ActivityPage() {
           value={level}
           onChange={setLevel}
           options={[
-            { value: 'all', label: 'Tudo' },
-            { value: 'success', label: 'Sucesso' },
-            { value: 'warning', label: 'Avisos' },
-            { value: 'error', label: 'Erros' }
+            { value: 'all', label: t('Tudo') },
+            { value: 'success', label: t('Sucesso') },
+            { value: 'warning', label: t('Avisos') },
+            { value: 'error', label: t('Erros') }
           ]}
         />
       </div>
       {loaded && filtered.length === 0 ? (
-        <EmptyState icon={<Activity size={26} />} title="Sem registros" description="As ações do agendador aparecem aqui em tempo real." />
+        <EmptyState icon={<Activity size={26} />} title={t('Sem registros')} description={t('As ações do agendador aparecem aqui em tempo real.')} />
       ) : (
         <div className="col" style={{ gap: 18 }}>
           {groups.map((g) => (
@@ -102,7 +103,7 @@ export function ActivityPage() {
           ))}
           {hasMore && level === 'all' && (
             <Button variant="ghost" onClick={() => void loadMore()}>
-              Carregar mais
+              {t('Carregar mais')}
             </Button>
           )}
         </div>

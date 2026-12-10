@@ -7,13 +7,14 @@ import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Minus } from 'lucide-react'
 import type { MouseEvent } from 'react'
+import { t } from '@shared/i18n'
 
 /** Caixinha de seleção em lote dos cards (aceita Shift+clique para marcar um intervalo) */
 export function SelectCheck({
   checked,
   partial,
   onClick,
-  label = 'Selecionar'
+  label
 }: {
   checked: boolean
   partial?: boolean
@@ -25,7 +26,7 @@ export function SelectCheck({
       type="button"
       role="checkbox"
       aria-checked={partial ? 'mixed' : checked}
-      aria-label={label}
+      aria-label={label ?? t('Selecionar')}
       className={clsx('select-check', (checked || partial) && 'is-on')}
       initial={{ opacity: 0, scale: 0.6 }}
       animate={{ opacity: 1, scale: 1 }}

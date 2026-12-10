@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Ban, CalendarClock, CheckSquare, Eraser, RotateCcw, Send, Timer, Trash2, X } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { BulkAction, BulkParams, Draft, Post } from '@shared/types'
+import { getLang, t, tk, tn } from '@shared/i18n'
 import { DateTimePicker } from '@/components/composer/DateTimePicker'
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
@@ -31,6 +32,9 @@ const ELIGIBLE: Record<BulkAction, (p: Post) => boolean> = {
   remove: (p) => p.status !== 'sending'
 }
 
+/** Data e hora curtas no idioma atual */
+const shortDT = (d: Date): string => fmt(d, getLang() === 'en' ? 'MM/dd h:mm a' : 'dd/MM HH:mm')
+
 const byNextSend = (a: Post, b: Post): number => new Date(a.sendAt).getTime() - new Date(b.sendAt).getTime()
 
 async function runBulk(params: BulkParams, okTitle: (n: number) => string): Promise<number[]> {
@@ -39,11 +43,11 @@ async function runBulk(params: BulkParams, okTitle: (n: number) => string): Prom
     if (r.done.length) toast.success(okTitle(r.done.length))
     if (r.failed.length) {
       const first = r.failed.slice(0, 2).map((f) => `#${f.id}: ${f.error}`).join(' · ')
-      toast.warning(`${r.failed.length} post(s) não puderam ser alterados`, r.failed.length > 2 ? `${first} · …` : first)
+      toast.warning(tn(r.failed.length, '{n} post não pôde ser alterado', '{n} posts não puderam ser alterados'), r.failed.length > 2 ? `${first} · …` : first)
     }
     return r.done
   } catch (err) {
-    toast.error('Não foi possível concluir', errorMessage(err))
+    toast.error(t('Não foi possível concluir'), errorMessage(err))
     return []
   }
 }
@@ -55,22 +59,22 @@ function Preview({ rows, deletion }: { rows: { post: Post; from: Date; to: Date 
       {rows.slice(0, 6).map(({ post, from, to }) => (
         <li key={post.id}>
           <span className="bulk-preview__id">#{post.id}</span>
-          <span className="truncate grow">{snippet(post.source, 60) || 'Post com imagem'}</span>
+          <span className="truncate grow">{snippet(post.source, 60) || t('Post com imagem')}</span>
           {deletion ? (
             <>
-              <span className="bulk-preview__send">publica {fmt(from, 'dd/MM HH:mm')}</span>
-              <b className="bulk-preview__del">apaga {to ? fmt(to, 'dd/MM HH:mm') : '—'}</b>
+              <span className="bulk-preview__send">{t('publica {date}', { date: shortDT(from) })}</span>
+              <b className="bulk-preview__del">{t('apaga {date}', { date: to ? shortDT(to) : '—' })}</b>
             </>
           ) : (
             <>
-              <span className="bulk-preview__from">{fmt(from, 'dd/MM HH:mm')}</span>
+              <span className="bulk-preview__from">{shortDT(from)}</span>
               <span className="subtle">→</span>
-              <b className="bulk-preview__to">{to ? fmt(to, 'dd/MM HH:mm') : '—'}</b>
+              <b className="bulk-preview__to">{to ? shortDT(to) : '—'}</b>
             </>
           )}
         </li>
       ))}
-      {rows.length > 6 && <li className="bulk-preview__more">e mais {rows.length - 6} post(s)…</li>}
+      {rows.length > 6 && <li className="bulk-preview__more">{tn(rows.length - 6, 'e mais {n} post…', 'e mais {n} posts…')}</li>}
     </ul>
   )
 }
@@ -81,8 +85,8 @@ const SHIFT_PRESETS: [string, number][] = [
   ['+30 min', 30],
   ['+1 h', 60],
   ['+3 h', 180],
-  ['+1 dia', 1440],
-  ['+1 semana', 10080]
+  [tk('+1 dia'), 1440],
+  [tk('+1 semana'), 10080]
 ]
 const STAGGER: [string, number][] = [
   ['5 min', 5],
@@ -90,7 +94,7 @@ const STAGGER: [string, number][] = [
   ['30 min', 30],
   ['1 h', 60],
   ['2 h', 120],
-  ['1 dia', 1440]
+  [tk('1 dia'), 1440]
 ]
 
 /** Reagendar vários posts: nova data, adiar/adiantar ou escalonar */
@@ -126,7 +130,7 @@ function RescheduleModal({ posts, onClose, onDone }: { posts: Post[]; onClose: (
         sendAt: mode !== 'shift' && sendAt ? sendAt.toISOString() : undefined,
         intervalMinutes: mode === 'stagger' ? gap : undefined
       },
-      (n) => `${n} post(s) reagendado(s)`
+      (n) => tn(n, '{n} post reagendado', '{n} posts reagendados')
     )
     setBusy(false)
     onDone(done)
@@ -139,10 +143,11 @@ function RescheduleModal({ posts, onClose, onDone }: { posts: Post[]; onClose: (
           <CalendarClock size={22} />
         </div>
         <div className="grow">
-          <h2>Reagendar {posts.length} post(s)</h2>
+          <h2>{tn(posts.length, 'Reagendar {n} post', 'Reagendar {n} posts')}</h2>
           <p className="muted">
-            Destinos com horários próprios mantêm a distância entre si, e a exclusão automática acompanha o novo horário.
-            Posts perdidos ou cancelados voltam para a fila.
+            {t(
+              'Destinos com horários próprios mantêm a distância entre si, e a exclusão automática acompanha o novo horário. Posts perdidos ou cancelados voltam para a fila.'
+            )}
           </p>
         </div>
       </div>
@@ -152,9 +157,9 @@ function RescheduleModal({ posts, onClose, onDone }: { posts: Post[]; onClose: (
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'shift', label: 'Adiar / adiantar' },
-            { value: 'at', label: 'Mesma data para todos' },
-            { value: 'stagger', label: 'Escalonar' }
+            { value: 'shift', label: t('Adiar / adiantar') },
+            { value: 'at', label: t('Mesma data para todos') },
+            { value: 'stagger', label: t('Escalonar') }
           ]}
         />
         {mode === 'shift' && (
@@ -162,17 +167,17 @@ function RescheduleModal({ posts, onClose, onDone }: { posts: Post[]; onClose: (
             <div className="bulk-chips">
               {SHIFT_PRESETS.map(([label, m]) => (
                 <button key={label} type="button" className={`chip ${minutes === m ? 'is-active' : ''}`} onClick={() => setMinutes(m)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
             <label className="bulk-inline">
-              Mover
+              {t('Mover')}
               <input type="number" className="bulk-inline__num" value={Math.abs(minutes)} min={1} onChange={(e) => setMinutes(Math.sign(minutes || 1) * Math.max(1, Number(e.target.value) || 1))} />
-              minutos
+              {t('minutos')}
               <select className="select select--sm" value={minutes < 0 ? 'back' : 'fwd'} onChange={(e) => setMinutes(Math.abs(minutes) * (e.target.value === 'back' ? -1 : 1))}>
-                <option value="fwd">para depois</option>
-                <option value="back">para antes</option>
+                <option value="fwd">{t('para depois')}</option>
+                <option value="back">{t('para antes')}</option>
               </select>
             </label>
           </div>
@@ -180,7 +185,7 @@ function RescheduleModal({ posts, onClose, onDone }: { posts: Post[]; onClose: (
         {mode !== 'shift' && (
           <div className="col" style={{ gap: 8 }}>
             <span className="field__label" style={{ margin: 0 }}>
-              {mode === 'at' ? 'Novo horário' : 'Primeiro post'}
+              {mode === 'at' ? t('Novo horário') : t('Primeiro post')}
             </span>
             <DateTimePicker value={sendAt} onChange={setSendAt} min={new Date()} invalid={past} />
           </div>
@@ -188,28 +193,28 @@ function RescheduleModal({ posts, onClose, onDone }: { posts: Post[]; onClose: (
         {mode === 'stagger' && (
           <div className="col" style={{ gap: 6 }}>
             <span className="field__label" style={{ margin: 0 }}>
-              Um post a cada
+              {t('Um post a cada')}
             </span>
             <div className="bulk-chips">
               {STAGGER.map(([label, m]) => (
                 <button key={label} type="button" className={`chip ${gap === m ? 'is-active' : ''}`} onClick={() => setGap(m)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
-            <p className="field__hint">Na ordem atual da fila, do próximo para o último.</p>
+            <p className="field__hint">{t('Na ordem atual da fila, do próximo para o último.')}</p>
           </div>
         )}
         <Preview rows={rows} />
-        {past && <p className="field__error">Algum post ficaria com horário no passado. Ajuste o horário.</p>}
+        {past && <p className="field__error">{t('Algum post ficaria com horário no passado. Ajuste o horário.')}</p>}
       </div>
       <div className="confirm__foot">
         <div className="grow" />
         <Button variant="ghost" onClick={onClose}>
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button variant="primary" loading={busy} disabled={past || (mode !== 'shift' && !sendAt)} onClick={() => void submit()}>
-          Reagendar {posts.length} post(s)
+          {tn(posts.length, 'Reagendar {n} post', 'Reagendar {n} posts')}
         </Button>
       </div>
     </Modal>
@@ -222,8 +227,8 @@ const AFTER: [string, number][] = [
   ['6 h', 6],
   ['12 h', 12],
   ['24 h', 24],
-  ['2 dias', 48],
-  ['7 dias', 168]
+  [tk('2 dias'), 48],
+  [tk('7 dias'), 168]
 ]
 
 /** Exclusão automática em lote: X horas após publicar, data exata ou não apagar */
@@ -246,10 +251,10 @@ function DeletionModal({ posts, onClose, onDone }: { posts: Post[]; onClose: () 
     setBusy(true)
     const done =
       mode === 'none'
-        ? await runBulk({ ids, action: 'cancelDeletion' }, (n) => `Exclusão automática removida de ${n} post(s)`)
+        ? await runBulk({ ids, action: 'cancelDeletion' }, (n) => tn(n, 'Exclusão automática removida de {n} post', 'Exclusão automática removida de {n} posts'))
         : await runBulk(
             { ids, action: 'setDeletion', afterHours: mode === 'after' ? hours : undefined, deleteAt: mode === 'at' && deleteAt ? deleteAt.toISOString() : undefined },
-            (n) => `Exclusão agendada em ${n} post(s)`
+            (n) => tn(n, 'Exclusão agendada em {n} post', 'Exclusão agendada em {n} posts')
           )
     setBusy(false)
     onDone(done)
@@ -262,8 +267,8 @@ function DeletionModal({ posts, onClose, onDone }: { posts: Post[]; onClose: () 
           <Timer size={22} />
         </div>
         <div className="grow">
-          <h2>Exclusão automática</h2>
-          <p className="muted">Define quando as mensagens somem dos canais e grupos, para todos os posts selecionados de uma vez.</p>
+          <h2>{t('Exclusão automática')}</h2>
+          <p className="muted">{t('Define quando as mensagens somem dos canais e grupos, para todos os posts selecionados de uma vez.')}</p>
         </div>
       </div>
       <div className="confirm__body col" style={{ gap: 14 }}>
@@ -272,9 +277,9 @@ function DeletionModal({ posts, onClose, onDone }: { posts: Post[]; onClose: () 
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'after', label: 'Depois de publicar' },
-            { value: 'at', label: 'Em data exata' },
-            { value: 'none', label: 'Não apagar' }
+            { value: 'after', label: t('Depois de publicar') },
+            { value: 'at', label: t('Em data exata') },
+            { value: 'none', label: t('Não apagar') }
           ]}
         />
         {mode === 'after' && (
@@ -282,19 +287,23 @@ function DeletionModal({ posts, onClose, onDone }: { posts: Post[]; onClose: () 
             <div className="bulk-chips">
               {AFTER.map(([label, h]) => (
                 <button key={label} type="button" className={`chip ${hours === h ? 'is-active' : ''}`} onClick={() => setHours(h)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
-            <p className="field__hint">Conta a partir do último envio de cada post. Posts já publicados: a partir de agora.</p>
+            <p className="field__hint">{t('Conta a partir do último envio de cada post. Posts já publicados: a partir de agora.')}</p>
           </div>
         )}
         {mode === 'at' && <DateTimePicker value={deleteAt} onChange={setDeleteAt} min={new Date()} />}
         {mode === 'none' ? (
           <p className="muted">
             {clearable.length
-              ? `A exclusão automática será removida de ${clearable.length} post(s); eles ficam publicados.`
-              : 'Nenhum post selecionado tem exclusão automática.'}
+              ? tn(
+                  clearable.length,
+                  'A exclusão automática será removida de {n} post; ele continua publicado.',
+                  'A exclusão automática será removida de {n} posts; eles continuam publicados.'
+                )
+              : t('Nenhum post selecionado tem exclusão automática.')}
           </p>
         ) : (
           <Preview rows={rows} deletion />
@@ -303,10 +312,10 @@ function DeletionModal({ posts, onClose, onDone }: { posts: Post[]; onClose: () 
       <div className="confirm__foot">
         <div className="grow" />
         <Button variant="ghost" onClick={onClose}>
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button variant="primary" loading={busy} disabled={!ids.length || (mode === 'at' && !deleteAt)} onClick={() => void submit()}>
-          {mode === 'none' ? 'Remover exclusão' : `Agendar exclusão (${ids.length})`}
+          {mode === 'none' ? t('Remover exclusão') : t('Agendar exclusão ({n})', { n: ids.length })}
         </Button>
       </div>
     </Modal>
@@ -349,11 +358,11 @@ export function BulkBar({
 
   const simple = async (
     action: BulkAction,
-    opts: { title: string; description: string; label: string; ok: (n: number) => string; danger?: boolean; level?: 'single' | 'double' | 'triple'; checks?: string[] }
+    opts: { title: (n: number) => string; description: string; label: string; ok: (n: number) => string; danger?: boolean; level?: 'single' | 'double' | 'triple'; checks?: string[] }
   ): Promise<void> => {
     const list = of(action)
     const ok = await confirm({
-      title: opts.title.replace('{n}', String(list.length)),
+      title: opts.title(list.length),
       description: opts.description,
       confirmLabel: opts.label,
       danger: opts.danger,
@@ -366,9 +375,9 @@ export function BulkBar({
 
   const deleteDrafts = async (): Promise<void> => {
     const ok = await confirm({
-      title: `Excluir ${drafts.length} rascunho(s)?`,
-      description: 'Os textos e as imagens desses rascunhos serão apagados deste computador.',
-      confirmLabel: 'Excluir rascunhos',
+      title: tn(drafts.length, 'Excluir {n} rascunho?', 'Excluir {n} rascunhos?'),
+      description: t('Os textos e as imagens desses rascunhos serão apagados deste computador.'),
+      confirmLabel: t('Excluir rascunhos'),
       danger: true,
       level: 'single'
     })
@@ -379,10 +388,10 @@ export function BulkBar({
         await removeDraft(d.id)
         done.push(d.id)
       } catch (err) {
-        toast.error(`Rascunho #${d.id}`, errorMessage(err))
+        toast.error(t('Rascunho #{id}', { id: d.id }), errorMessage(err))
       }
     }
-    if (done.length) toast.success(`${done.length} rascunho(s) excluído(s)`)
+    if (done.length) toast.success(tn(done.length, '{n} rascunho excluído', '{n} rascunhos excluídos'))
     onDone(done)
   }
 
@@ -399,102 +408,103 @@ export function BulkBar({
           >
             <div className="bulk-bar__info">
               <CheckSquare size={16} />
-              <b>{count}</b> selecionado(s)
+              <b>{count}</b> {tn(count, 'selecionado', 'selecionados')}
               {count < total && (
                 <button type="button" className="link-btn" onClick={onSelectAll}>
-                  Selecionar todos ({total})
+                  {t('Selecionar todos ({n})', { n: total })}
                 </button>
               )}
             </div>
             <div className="bulk-bar__actions">
               {drafts.length > 0 ? (
-                <ActionBtn icon={<Trash2 size={14} />} label="Excluir" count={drafts.length} danger onClick={() => void deleteDrafts()} />
+                <ActionBtn icon={<Trash2 size={14} />} label={t('Excluir')} count={drafts.length} danger onClick={() => void deleteDrafts()} />
               ) : (
                 <>
-                  <ActionBtn icon={<CalendarClock size={14} />} label="Reagendar" count={of('reschedule').length} onClick={() => setModal('reschedule')} />
-                  <ActionBtn icon={<Timer size={14} />} label="Exclusão" count={posts.filter((p) => ELIGIBLE.setDeletion(p) || ELIGIBLE.cancelDeletion(p)).length} onClick={() => setModal('deletion')} />
+                  <ActionBtn icon={<CalendarClock size={14} />} label={t('Reagendar')} count={of('reschedule').length} onClick={() => setModal('reschedule')} />
+                  <ActionBtn icon={<Timer size={14} />} label={t('Exclusão')} count={posts.filter((p) => ELIGIBLE.setDeletion(p) || ELIGIBLE.cancelDeletion(p)).length} onClick={() => setModal('deletion')} />
                   <ActionBtn
                     icon={<Send size={14} />}
-                    label="Publicar agora"
+                    label={t('Publicar agora')}
                     count={of('sendNow').length}
                     onClick={() =>
                       void simple('sendNow', {
-                        title: 'Publicar {n} post(s) agora?',
-                        description: 'Todos serão enviados imediatamente para os seus destinos, um após o outro.',
-                        label: 'Publicar agora',
-                        checks: ['Revisei os posts selecionados'],
-                        ok: (n) => `Envio de ${n} post(s) iniciado`
+                        title: (n) => tn(n, 'Publicar {n} post agora?', 'Publicar {n} posts agora?'),
+                        description: t('Todos serão enviados imediatamente para os seus destinos, um após o outro.'),
+                        label: t('Publicar agora'),
+                        checks: [t('Revisei os posts selecionados')],
+                        ok: (n) => tn(n, 'Envio de {n} post iniciado', 'Envio de {n} posts iniciado')
                       })
                     }
                   />
                   <ActionBtn
                     icon={<RotateCcw size={14} />}
-                    label="Tentar de novo"
+                    label={t('Tentar de novo')}
                     count={of('retry').length}
                     onClick={() =>
                       void simple('retry', {
-                        title: 'Tentar de novo {n} post(s)?',
-                        description: 'Somente os destinos que falharam serão reenviados.',
-                        label: 'Reenviar',
+                        title: (n) => tn(n, 'Tentar de novo {n} post?', 'Tentar de novo {n} posts?'),
+                        description: t('Somente os destinos que falharam serão reenviados.'),
+                        label: t('Reenviar'),
                         level: 'single',
-                        ok: (n) => `Nova tentativa agendada em ${n} post(s)`
+                        ok: (n) => tn(n, 'Nova tentativa agendada em {n} post', 'Nova tentativa agendada em {n} posts')
                       })
                     }
                   />
                   <ActionBtn
                     icon={<Ban size={14} />}
-                    label="Cancelar"
+                    label={t('Cancelar')}
                     count={of('cancel').length}
                     danger
                     onClick={() =>
                       void simple('cancel', {
-                        title: 'Cancelar {n} agendamento(s)?',
-                        description: 'Esses posts não serão publicados. Você pode reagendá-los depois.',
-                        label: 'Cancelar posts',
+                        title: (n) => tn(n, 'Cancelar {n} agendamento?', 'Cancelar {n} agendamentos?'),
+                        description: t('Esses posts não serão publicados. Você pode reagendá-los depois.'),
+                        label: t('Cancelar posts'),
                         danger: true,
-                        checks: ['Entendo que esses posts não serão publicados'],
-                        ok: (n) => `${n} agendamento(s) cancelado(s)`
+                        checks: [t('Entendo que esses posts não serão publicados')],
+                        ok: (n) => tn(n, '{n} agendamento cancelado', '{n} agendamentos cancelados')
                       })
                     }
                   />
                   <ActionBtn
                     icon={<Eraser size={14} />}
-                    label="Apagar do Telegram"
+                    label={t('Apagar do Telegram')}
                     count={of('deleteNow').length}
                     danger
                     onClick={() =>
                       void simple('deleteNow', {
-                        title: 'Apagar {n} post(s) do Telegram agora?',
-                        description: 'As mensagens serão removidas dos canais e grupos para todos os membros. Não dá para desfazer.',
-                        label: 'Apagar mensagens',
+                        title: (n) => tn(n, 'Apagar {n} post do Telegram agora?', 'Apagar {n} posts do Telegram agora?'),
+                        description: t('As mensagens serão removidas dos canais e grupos para todos os membros. Não dá para desfazer.'),
+                        label: t('Apagar mensagens'),
                         danger: true,
                         level: 'triple',
-                        checks: ['Entendo que a exclusão é permanente', 'Confirmo os posts selecionados'],
-                        ok: (n) => `Mensagens de ${n} post(s) apagadas do Telegram`
+                        checks: [t('Entendo que a exclusão é permanente'), t('Confirmo os posts selecionados')],
+                        ok: (n) => tn(n, 'Mensagens de {n} post apagadas do Telegram', 'Mensagens de {n} posts apagadas do Telegram')
                       })
                     }
                   />
                   <ActionBtn
                     icon={<Trash2 size={14} />}
-                    label="Excluir do app"
+                    label={t('Excluir do app')}
                     count={of('remove').length}
                     danger
                     onClick={() =>
                       void simple('remove', {
-                        title: 'Excluir {n} registro(s) do app?',
-                        description:
-                          'Os registros e imagens saem deste computador. Mensagens já publicadas continuam no Telegram, e exclusões automáticas agendadas deixam de acontecer.',
-                        label: 'Excluir registros',
+                        title: (n) => tn(n, 'Excluir {n} registro do app?', 'Excluir {n} registros do app?'),
+                        description: t(
+                          'Os registros e imagens saem deste computador. Mensagens já publicadas continuam no Telegram, e exclusões automáticas agendadas deixam de acontecer.'
+                        ),
+                        label: t('Excluir registros'),
                         danger: true,
-                        checks: ['Entendo que os registros serão removidos permanentemente'],
-                        ok: (n) => `${n} registro(s) excluído(s)`
+                        checks: [t('Entendo que os registros serão removidos permanentemente')],
+                        ok: (n) => tn(n, '{n} registro excluído', '{n} registros excluídos')
                       })
                     }
                   />
                 </>
               )}
             </div>
-            <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" onClick={onClear} title="Limpar seleção (Esc)" aria-label="Limpar seleção">
+            <button type="button" className="icon-btn icon-btn--sm icon-btn--ghost" onClick={onClear} title={t('Limpar seleção (Esc)')} aria-label={t('Limpar seleção')}>
               <X size={16} />
             </button>
           </motion.div>

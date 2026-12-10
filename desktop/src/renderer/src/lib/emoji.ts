@@ -8,9 +8,11 @@
  *
  * Desenvolvido por: Bypass-dev
  */
+import { tk } from '@shared/i18n'
 
 export interface EmojiCategory {
   id: string
+  /** Marcado com tk(): mostre com t(label) */
   label: string
   icon: string
   emojis: string[]
@@ -21,7 +23,7 @@ const s = (str: string): string[] => str.trim().split(/\s+/)
 export const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'smileys',
-    label: 'Rostos',
+    label: tk('Rostos'),
     icon: '😀',
     emojis: s(`
       😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔
@@ -32,7 +34,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'gestures',
-    label: 'Gestos',
+    label: tk('Gestos'),
     icon: '👍',
     emojis: s(`
       👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐
@@ -42,7 +44,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'hearts',
-    label: 'Símbolos',
+    label: tk('Símbolos'),
     icon: '❤️',
     emojis: s(`
       ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ✨ ⭐ 🌟 💫 ⚡ 🔥 💥 💯 ✅ ☑️
@@ -53,7 +55,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'objects',
-    label: 'Objetos',
+    label: tk('Objetos'),
     icon: '📌',
     emojis: s(`
       📌 📍 📎 🖇️ 📏 📐 ✂️ 🗂️ 📁 📂 🗃️ 📅 📆 🗓️ 📇 📈 📉 📊 📋 📝 ✏️ 🖊️ 🖋️ 🖌️ 🖍️ 🔍 🔎 🔒 🔓
@@ -64,7 +66,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'nature',
-    label: 'Natureza',
+    label: tk('Natureza'),
     icon: '🌿',
     emojis: s(`
       🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝
@@ -75,7 +77,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'food',
-    label: 'Comida',
+    label: tk('Comida'),
     icon: '🍕',
     emojis: s(`
       🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥔 🥕 🌽 🌶️ 🥒 🥬 🥦 🧄 🧅 🍄 🥜
@@ -85,7 +87,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'travel',
-    label: 'Lugares',
+    label: tk('Lugares'),
     icon: '🚀',
     emojis: s(`
       🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🛻 🚚 🚛 🚜 🛵 🏍️ 🚲 🛴 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄
@@ -96,7 +98,7 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
   },
   {
     id: 'flags',
-    label: 'Bandeiras',
+    label: tk('Bandeiras'),
     icon: '🏁',
     emojis: s(`
       🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏴‍☠️ 🇧🇷 🇵🇹 🇺🇸 🇬🇧 🇪🇸 🇫🇷 🇩🇪 🇮🇹 🇯🇵 🇰🇷 🇨🇳 🇮🇳 🇷🇺 🇦🇷 🇨🇱 🇨🇴 🇲🇽 🇵🇪 🇺🇾 🇵🇾

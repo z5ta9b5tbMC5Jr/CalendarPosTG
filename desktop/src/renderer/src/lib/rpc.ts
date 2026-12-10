@@ -5,6 +5,7 @@
 
 import type { RpcMethod, RpcParams, RpcResult } from '@shared/rpc'
 import type { ImportResult, RpcErrorShape } from '@shared/types'
+import { t } from '@shared/i18n'
 
 export class RpcError extends Error {
   code: string
@@ -43,7 +44,7 @@ export async function pasteClipboardImage(): Promise<ImportResult> {
 export function errorMessage(err: unknown): string {
   if (err instanceof RpcError) return err.message
   if (err instanceof Error) return err.message
-  return 'Algo deu errado.'
+  return t('Algo deu errado.')
 }
 
 export function errorField(err: unknown): string | undefined {

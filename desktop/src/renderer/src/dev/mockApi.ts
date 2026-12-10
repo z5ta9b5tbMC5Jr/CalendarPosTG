@@ -200,7 +200,8 @@ let settings: Settings = {
   defaultSilent: false,
   defaultDisablePreview: false,
   reduceMotion: false,
-  autoUpdate: true
+  autoUpdate: true,
+  language: qs.get('lang') === 'en' ? 'en' : qs.get('lang') === 'pt' ? 'pt-BR' : 'system'
 }
 
 const user = { id: 7, firstName: 'Ana', lastName: 'Souza', username: 'anasouza', phoneMasked: '•••• 4321', premium: true, avatar: null }

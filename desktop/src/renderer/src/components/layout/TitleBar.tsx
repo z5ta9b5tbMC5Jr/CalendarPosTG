@@ -8,15 +8,16 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Moon, Rocket, Sun, Wifi, WifiOff } from 'lucide-react'
 import { useApp } from '@/store/app'
 import { useUpdate } from '@/store/update'
+import { t, tk } from '@shared/i18n'
 
 const PAGE_TITLES: Record<string, string> = {
-  dashboard: 'Início',
-  composer: 'Compositor',
-  queue: 'Postagens',
-  calendar: 'Calendário',
-  channels: 'Canais e grupos',
-  activity: 'Atividade',
-  settings: 'Configurações'
+  dashboard: tk('Início'),
+  composer: tk('Compositor'),
+  queue: tk('Postagens'),
+  calendar: tk('Calendário'),
+  channels: tk('Canais e grupos'),
+  activity: tk('Atividade'),
+  settings: tk('Configurações')
 }
 
 export function TitleBar() {
@@ -30,10 +31,10 @@ export function TitleBar() {
 
   const conn =
     tg === 'ready'
-      ? { label: 'Agendador ativo', cls: 'is-online', icon: <Wifi size={13} /> }
+      ? { label: t('Agendador ativo'), cls: 'is-online', icon: <Wifi size={13} /> }
       : tg === 'connecting'
-        ? { label: 'Conectando…', cls: 'is-connecting', icon: <Wifi size={13} /> }
-        : { label: 'Telegram offline', cls: 'is-offline', icon: <WifiOff size={13} /> }
+        ? { label: t('Conectando…'), cls: 'is-connecting', icon: <Wifi size={13} /> }
+        : { label: t('Telegram offline'), cls: 'is-offline', icon: <WifiOff size={13} /> }
 
   return (
     <header className="titlebar drag">
@@ -46,7 +47,7 @@ export function TitleBar() {
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.15 }}
         >
-          {PAGE_TITLES[page]}
+          {t(PAGE_TITLES[page])}
         </motion.span>
       </AnimatePresence>
       <div className="grow" />
@@ -58,9 +59,9 @@ export function TitleBar() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
             onClick={() => navigate('settings')}
-            title={update.state === 'downloaded' ? 'Uma nova versão foi baixada. Clique para instalar.' : 'Há uma versão mais nova. Clique para atualizar.'}
+            title={update.state === 'downloaded' ? t('Uma nova versão foi baixada. Clique para instalar.') : t('Há uma versão mais nova. Clique para atualizar.')}
           >
-            <Rocket size={13} /> {update.state === 'downloaded' ? `Atualização ${update.version} pronta` : `Atualizar para ${update.version}`}
+            <Rocket size={13} /> {update.state === 'downloaded' ? t('Atualização {version} pronta', { version: update.version }) : t('Atualizar para {version}', { version: update.version })}
           </motion.button>
         )}
       </AnimatePresence>
@@ -71,7 +72,7 @@ export function TitleBar() {
       </div>
       <button
         className="icon-btn icon-btn--sm icon-btn--ghost no-drag"
-        title="Alternar tema"
+        title={t('Alternar tema')}
         onClick={() => void updateSettings({ theme: isDark ? 'light' : 'dark' })}
         data-theme-setting={theme}
       >

@@ -6,6 +6,7 @@
 import { create } from 'zustand'
 import type { AccountInfo } from '@shared/types'
 import { rpc } from '@/lib/rpc'
+import { t } from '@shared/i18n'
 
 interface AccountsState {
   list: AccountInfo[]
@@ -19,7 +20,7 @@ interface AccountsState {
 }
 
 export const accountName = (a: AccountInfo): string =>
-  a.user ? `${a.user.firstName} ${a.user.lastName}`.trim() || `Conta ${a.id}` : `Conta ${a.id} (não conectada)`
+  a.user ? `${a.user.firstName} ${a.user.lastName}`.trim() || t('Conta {id}', { id: a.id }) : t('Conta {id} (não conectada)', { id: a.id })
 
 /** Recarrega a interface: cada conta tem os próprios posts, canais, pastas e modelos */
 function reloadInto(label: string, set: (p: Partial<AccountsState>) => void): void {
@@ -40,18 +41,18 @@ export const useAccounts = create<AccountsState>((set, get) => ({
   switchTo: async (account) => {
     if (account.active) return
     await rpc('accounts.switch', { id: account.id })
-    reloadInto(`Abrindo ${accountName(account)}…`, set)
+    reloadInto(t('Abrindo {name}…', { name: accountName(account) }), set)
   },
 
   add: async () => {
     await rpc('accounts.add')
-    reloadInto('Preparando a nova conta…', set)
+    reloadInto(t('Preparando a nova conta…'), set)
   },
 
   remove: async (id) => {
     const wasActive = get().list.find((a) => a.id === id)?.active
     const res = await rpc('accounts.remove', { id })
     set({ list: res.accounts, max: res.max })
-    if (wasActive) reloadInto('Voltando para a conta principal…', set)
+    if (wasActive) reloadInto(t('Voltando para a conta principal…'), set)
   }
 }))

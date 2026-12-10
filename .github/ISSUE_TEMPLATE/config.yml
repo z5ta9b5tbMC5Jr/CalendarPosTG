@@ -1,6 +1,6 @@
 # CalendarPosTG — Desenvolvido por: Bypass-dev · Licença MIT
 blank_issues_enabled: false
 contact_links:
-  - name: Reportar vulnerabilidade
+  - name: Reportar vulnerabilidade / Report a vulnerability
     url: https://docs.github.com/code-security/security-advisories
-    about: Use os Security Advisories do repositório (privado).
+    about: Use os Security Advisories do repositório (privado). / Use the repository's Security Advisories (private).

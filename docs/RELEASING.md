@@ -1,5 +1,7 @@
 # Publicando uma nova versão
 
+🇧🇷 Português · [🇺🇸 English](RELEASING.en.md)
+
 > CalendarPosTG — **Desenvolvido por: Bypass-dev** · Licença MIT
 
 Guia para quem mantém o projeto. Os apps instalados consultam as **Releases** do GitHub

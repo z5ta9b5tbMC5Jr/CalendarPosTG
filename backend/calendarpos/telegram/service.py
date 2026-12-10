@@ -26,6 +26,7 @@ from telethon.tl import types as tl
 
 from .. import __version__
 from ..config import APP_NAME, Paths
+from ..i18n import _
 from ..rpc.errors import RpcError
 from ..storage.repositories import ChatsRepo, SecretsRepo
 from .errors import translate
@@ -104,7 +105,7 @@ class TelegramService:
         api_id = self.secrets.get(S_API_ID)
         api_hash = self.secrets.get(S_API_HASH)
         if not api_id or not api_hash:
-            raise RpcError("not_configured", "Configure seu API ID e API Hash primeiro.")
+            raise RpcError("not_configured", _("Configure seu API ID e API Hash primeiro."))
         session = StringSession(self.secrets.get(S_SESSION) or None)
         client = TelegramClient(
             session,
@@ -210,7 +211,7 @@ class TelegramService:
     async def sign_in(self, code: str) -> dict[str, Any]:
         async with self._lock:
             if not self._phone or not self._phone_code_hash:
-                raise RpcError("no_code", "Solicite o código primeiro.")
+                raise RpcError("no_code", _("Solicite o código primeiro."))
             client = await self._ensure_connected()
             try:
                 await client.sign_in(phone=self._phone, code=code, phone_code_hash=self._phone_code_hash)
@@ -282,7 +283,7 @@ class TelegramService:
 
     def _require_ready(self) -> TelegramClient:
         if not self.ready or self.client is None:
-            raise RpcError("not_ready", "Conta do Telegram não conectada.")
+            raise RpcError("not_ready", _("Conta do Telegram não conectada."))
         return self.client
 
     # ------------------------------------------------------------------ chats
@@ -296,7 +297,7 @@ class TelegramService:
                 "raw_id": int(me.get("id", 0)),
                 "access_hash": None,
                 "kind": "self",
-                "title": "Mensagens salvas",
+                "title": _("Mensagens salvas"),
                 "username": None,
                 "members": None,
             }
@@ -313,7 +314,7 @@ class TelegramService:
                         "raw_id": ent.id,
                         "access_hash": getattr(ent, "access_hash", None),
                         "kind": kind,
-                        "title": (getattr(ent, "title", None) or "Sem título")[:255],
+                        "title": (getattr(ent, "title", None) or _("Sem título"))[:255],
                         "username": getattr(ent, "username", None),
                         "members": getattr(ent, "participants_count", None),
                         # Supergrupo com tópicos: o post precisa ir para um tópico específico
@@ -330,12 +331,12 @@ class TelegramService:
         client = self._require_ready()
         row = self.chats.get_row(chat_id)
         if row is None or not row["forum"]:
-            raise RpcError("not_forum", "Este grupo não usa tópicos.")
+            raise RpcError("not_forum", _("Este grupo não usa tópicos."))
         peer = self._input_peer(chat_id)
         topics: list[dict[str, Any]] = []
         offset_date, offset_id, offset_topic = None, 0, 0
         try:
-            for _ in range(MAX_TOPIC_PAGES):
+            for _page in range(MAX_TOPIC_PAGES):
                 res = await client(
                     functions.messages.GetForumTopicsRequest(
                         peer=peer, offset_date=offset_date, offset_id=offset_id, offset_topic=offset_topic, limit=100
@@ -347,7 +348,7 @@ class TelegramService:
                         continue
                     topics.append({
                         "id": t.id,
-                        "title": (t.title or "Sem título")[:128],
+                        "title": (t.title or _("Sem título"))[:128],
                         "iconColor": t.icon_color,
                         "closed": bool(t.closed),
                         "pinned": bool(t.pinned),
@@ -364,14 +365,14 @@ class TelegramService:
     def _input_peer(self, chat_id: int) -> Any:
         row = self.chats.get_row(chat_id)
         if row is None:
-            raise RpcError("chat_unknown", "Destino não encontrado. Atualize a lista de canais.")
+            raise RpcError("chat_unknown", _("Destino não encontrado. Atualize a lista de canais."))
         kind = row["kind"]
         if kind == "self":
             return tl.InputPeerSelf()
         if kind == "group":
             return tl.InputPeerChat(chat_id=row["raw_id"])
         if row["access_hash"] is None:
-            raise RpcError("chat_unknown", "Dados do canal incompletos. Atualize a lista de canais.")
+            raise RpcError("chat_unknown", _("Dados do canal incompletos. Atualize a lista de canais."))
         return tl.InputPeerChannel(channel_id=row["raw_id"], access_hash=row["access_hash"])
 
     async def avatar(self, chat_id: int) -> str | None:
@@ -422,7 +423,7 @@ class TelegramService:
                     else:
                         # Álbum: legenda vai na primeira imagem; entidades como lista de listas
                         captions = [text] + [""] * (len(files) - 1)
-                        ents = [entities] + [[] for _ in files[1:]]
+                        ents = [entities] + [[] for _f in files[1:]]
                         res = await client.send_file(
                             peer, files, caption=captions, formatting_entities=ents, silent=silent,
                             reply_to=reply_to,

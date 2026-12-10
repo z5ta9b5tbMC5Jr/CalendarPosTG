@@ -23,7 +23,7 @@ def register(d: Dispatcher, ctx: Context) -> None:
             before_id=v.req_int(p, "before", min_v=1) if before is not None else None,
         )
 
-    async def clear(_: dict[str, Any]) -> Any:
+    async def clear(_p: dict[str, Any]) -> Any:
         ctx.activity_repo.clear()
         return True
 

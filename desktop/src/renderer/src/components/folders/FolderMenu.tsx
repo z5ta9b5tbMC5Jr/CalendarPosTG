@@ -11,6 +11,7 @@ import { Popover } from '@/components/ui/Popover'
 import { errorMessage } from '@/lib/rpc'
 import { FOLDER_COLORS, useFolders } from '@/store/folders'
 import { toast } from '@/store/toasts'
+import { t } from '@shared/i18n'
 
 /** Botão do card: coloca/tira o chat de pastas, ou cria uma pasta nova com ele */
 export function FolderMenu({ chat, onCreate }: { chat: Chat; onCreate: (chatId: number) => void }) {
@@ -21,7 +22,7 @@ export function FolderMenu({ chat, onCreate }: { chat: Chat; onCreate: (chatId: 
   const mine = folders.filter((f) => f.chatIds.includes(chat.id))
 
   const toggle = (folderId: number, member: boolean): void => {
-    setMember(folderId, chat.id, member).catch((err) => toast.error('Não foi possível atualizar a pasta', errorMessage(err)))
+    setMember(folderId, chat.id, member).catch((err) => toast.error(t('Não foi possível atualizar a pasta'), errorMessage(err)))
   }
 
   return (
@@ -31,8 +32,8 @@ export function FolderMenu({ chat, onCreate }: { chat: Chat; onCreate: (chatId: 
         type="button"
         className={clsx('chat-card__folders', mine.length > 0 && 'has-folders', open && 'is-open')}
         onClick={() => setOpen((o) => !o)}
-        title={mine.length ? `Em: ${mine.map((f) => f.name).join(', ')}` : 'Adicionar a uma pasta'}
-        aria-label="Pastas"
+        title={mine.length ? t('Em: {folders}', { folders: mine.map((f) => f.name).join(', ') }) : t('Adicionar a uma pasta')}
+        aria-label={t('Pastas')}
       >
         {mine.length ? (
           <span className="chat-card__dots">
@@ -46,10 +47,10 @@ export function FolderMenu({ chat, onCreate }: { chat: Chat; onCreate: (chatId: 
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} className="folder-menu">
         <div className="folder-menu__title">
-          <Folders size={14} /> Pastas de <b className="truncate">{chat.title}</b>
+          <Folders size={14} /> {t('Pastas de')} <b className="truncate">{chat.title}</b>
         </div>
         <div className="folder-menu__list">
-          {folders.length === 0 && <p className="folder-menu__empty">Você ainda não tem pastas.</p>}
+          {folders.length === 0 && <p className="folder-menu__empty">{t('Você ainda não tem pastas.')}</p>}
           {folders.map((f) => {
             const on = f.chatIds.includes(chat.id)
             return (
@@ -70,7 +71,7 @@ export function FolderMenu({ chat, onCreate }: { chat: Chat; onCreate: (chatId: 
             onCreate(chat.id)
           }}
         >
-          <FolderPlus size={14} /> Nova pasta com este chat
+          <FolderPlus size={14} /> {t('Nova pasta com este chat')}
         </button>
       </Popover>
     </>

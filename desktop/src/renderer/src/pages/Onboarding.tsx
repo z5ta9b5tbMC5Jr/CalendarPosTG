@@ -4,6 +4,7 @@
  */
 
 import { CREDITS } from '@shared/meta'
+import { t } from '@shared/i18n'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowLeft,
@@ -138,8 +139,8 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
     e.preventDefault()
     void run(async () => {
       const id = Number(apiId.trim())
-      if (!Number.isInteger(id) || id <= 0) throw new Error('API ID deve ser um número.')
-      if (!/^[0-9a-fA-F]{32}$/.test(apiHash.trim())) throw new Error('API Hash deve ter 32 caracteres (0-9, a-f).')
+      if (!Number.isInteger(id) || id <= 0) throw new Error(t('API ID deve ser um número.'))
+      if (!/^[0-9a-fA-F]{32}$/.test(apiHash.trim())) throw new Error(t('API Hash deve ter 32 caracteres (0-9, a-f).'))
       setTelegram(await rpc('auth.setCredentials', { apiId: id, apiHash: apiHash.trim() }))
       setApiHash('')
       goto('phone')
@@ -186,7 +187,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       setTelegram(await rpc('auth.status'))
       onFinish()
     } catch (err) {
-      toast.error('Falha', errorMessage(err))
+      toast.error(t('Falha'), errorMessage(err))
     }
   }
 
@@ -231,15 +232,15 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                   <LogoMark size={76} />
                 </motion.div>
                 <h1>
-                  Bem-vindo ao <span className="gradient-text">CalendarPosTG</span>
+                  {t('Bem-vindo ao')} <span className="gradient-text">CalendarPosTG</span>
                 </h1>
-                <p className="muted">Agende publicações nos seus canais e grupos do Telegram usando sua própria conta.</p>
+                <p className="muted">{t('Agende publicações nos seus canais e grupos do Telegram usando sua própria conta.')}</p>
                 <div className="ob-features">
                   {[
-                    { icon: <CalendarClock size={18} />, t: 'Agende por data e hora', d: 'Calendário, fila e contagem regressiva' },
-                    { icon: <Timer size={18} />, t: 'Apague automaticamente', d: 'Posts temporários com hora para sumir' },
-                    { icon: <Sparkles size={18} />, t: 'Formatação completa', d: 'Negrito, spoiler, links, imagens e prévia' },
-                    { icon: <ShieldCheck size={18} />, t: 'Privado e local', d: 'Seus dados ficam criptografados no seu PC' }
+                    { icon: <CalendarClock size={18} />, t: t('Agende por data e hora'), d: t('Calendário, fila e contagem regressiva') },
+                    { icon: <Timer size={18} />, t: t('Apague automaticamente'), d: t('Posts temporários com hora para sumir') },
+                    { icon: <Sparkles size={18} />, t: t('Formatação completa'), d: t('Negrito, spoiler, links, imagens e prévia') },
+                    { icon: <ShieldCheck size={18} />, t: t('Privado e local'), d: t('Seus dados ficam criptografados no seu PC') }
                   ].map((f, i) => (
                     <motion.div key={f.t} className="ob-feature" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.07 }}>
                       <span className="ob-feature__icon">{f.icon}</span>
@@ -251,7 +252,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                   ))}
                 </div>
                 <Button variant="primary" size="lg" block iconRight={<ArrowRight size={17} />} onClick={() => goto('api')}>
-                  Começar
+                  {t('Começar')}
                 </Button>
               </div>
             )}
@@ -259,47 +260,47 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             {step === 'api' && (
               <StepShell
                 icon={<KeyRound size={24} />}
-                title="Credenciais da API"
+                title={t('Credenciais da API')}
                 subtitle={
                   <>
-                    Crie um aplicativo em{' '}
+                    {t('Crie um aplicativo em')}{' '}
                     <button className="link-btn" onClick={() => void window.calendarpos.app.openExternal('https://my.telegram.org/apps')}>
                       my.telegram.org/apps <ExternalLink size={12} />
                     </button>{' '}
-                    e cole aqui o <b>App api_id</b> e o <b>App api_hash</b>. Eles ficam criptografados neste computador.
+                    {t('e cole aqui o')} <b>App api_id</b> {t('e o')} <b>App api_hash</b>. {t('Eles ficam criptografados neste computador.')}
                   </>
                 }
               >
                 <form className="col ob-form" onSubmit={submitApi}>
                   <Field label="API ID" inputSize="lg" value={apiId} onChange={(e) => setApiId(e.target.value.replace(/\D/g, ''))} placeholder="1234567" autoFocus />
-                  <Field label="API Hash" inputSize="lg" type="password" value={apiHash} onChange={(e) => setApiHash(e.target.value.trim())} placeholder="32 caracteres hexadecimais" maxLength={32} />
+                  <Field label="API Hash" inputSize="lg" type="password" value={apiHash} onChange={(e) => setApiHash(e.target.value.trim())} placeholder={t('32 caracteres hexadecimais')} maxLength={32} />
                   {error && <p className="ob-error">{error}</p>}
                   <div className="ob-actions">
                     <Button type="button" variant="ghost" icon={<ArrowLeft size={16} />} onClick={() => goto('welcome')}>
-                      Voltar
+                      {t('Voltar')}
                     </Button>
                     <Button type="submit" variant="primary" loading={busy} disabled={!apiId || apiHash.length !== 32} iconRight={<ArrowRight size={16} />}>
-                      Continuar
+                      {t('Continuar')}
                     </Button>
                   </div>
                 </form>
                 <div className="ob-note">
-                  <Lock size={14} /> Nunca compartilhe seu api_hash. O CalendarPosTG não envia nada para servidores de terceiros — só para o Telegram.
+                  <Lock size={14} /> {t('Nunca compartilhe seu api_hash. O CalendarPosTG não envia nada para servidores de terceiros — só para o Telegram.')}
                 </div>
               </StepShell>
             )}
 
             {step === 'phone' && (
-              <StepShell icon={<Phone size={24} />} title="Seu número do Telegram" subtitle="Enviaremos um código de login pelo próprio Telegram.">
+              <StepShell icon={<Phone size={24} />} title={t('Seu número do Telegram')} subtitle={t('Enviaremos um código de login pelo próprio Telegram.')}>
                 <form className="col ob-form" onSubmit={submitPhone}>
-                  <Field label="Telefone (com código do país)" inputSize="lg" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+55 11 91234-5678" autoFocus />
+                  <Field label={t('Telefone (com código do país)')} inputSize="lg" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+55 11 91234-5678" autoFocus />
                   {error && <p className="ob-error">{error}</p>}
                   <div className="ob-actions">
                     <Button type="button" variant="ghost" onClick={resetCredentials} disabled={busy}>
-                      Trocar API
+                      {t('Trocar API')}
                     </Button>
                     <Button type="submit" variant="primary" loading={busy} disabled={phone.replace(/\D/g, '').length < 8} iconRight={<ArrowRight size={16} />}>
-                      Enviar código
+                      {t('Enviar código')}
                     </Button>
                   </div>
                 </form>
@@ -309,18 +310,18 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             {step === 'code' && (
               <StepShell
                 icon={<MessageSquareCode size={24} />}
-                title="Digite o código"
-                subtitle={codeType === 'app' ? 'Enviamos o código para o seu app do Telegram (chat "Telegram").' : 'Enviamos o código por SMS/ligação.'}
+                title={t('Digite o código')}
+                subtitle={codeType === 'app' ? t('Enviamos o código para o seu app do Telegram (chat "Telegram").') : t('Enviamos o código por SMS/ligação.')}
               >
                 <div className="col ob-form">
                   <CodeInput value={code} onChange={setCode} disabled={busy} />
                   {error && <p className="ob-error">{error}</p>}
                   <div className="ob-actions">
                     <Button variant="ghost" icon={<ArrowLeft size={16} />} onClick={() => goto('phone')}>
-                      Alterar número
+                      {t('Alterar número')}
                     </Button>
                     <Button variant="primary" loading={busy} disabled={code.length < 5} onClick={() => submitCode()}>
-                      Entrar
+                      {t('Entrar')}
                     </Button>
                   </div>
                 </div>
@@ -328,14 +329,14 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             )}
 
             {step === 'password' && (
-              <StepShell icon={<Lock size={24} />} title="Verificação em duas etapas" subtitle="Sua conta tem senha adicional. Digite-a para concluir o login.">
+              <StepShell icon={<Lock size={24} />} title={t('Verificação em duas etapas')} subtitle={t('Sua conta tem senha adicional. Digite-a para concluir o login.')}>
                 <form className="col ob-form" onSubmit={submitPassword}>
-                  <Field label="Senha" type="password" inputSize="lg" value={password} onChange={(e) => setPassword(e.target.value)} hint={hint ? `Dica: ${hint}` : undefined} autoFocus />
+                  <Field label={t('Senha')} type="password" inputSize="lg" value={password} onChange={(e) => setPassword(e.target.value)} hint={hint ? t('Dica: {hint}', { hint }) : undefined} autoFocus />
                   {error && <p className="ob-error">{error}</p>}
                   <div className="ob-actions">
                     <div />
                     <Button type="submit" variant="primary" loading={busy} disabled={!password}>
-                      Confirmar
+                      {t('Confirmar')}
                     </Button>
                   </div>
                 </form>
@@ -347,10 +348,10 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
                 <motion.div className="ob-done__icon" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }}>
                   <PartyPopper size={36} />
                 </motion.div>
-                <h2>Tudo pronto{userName ? `, ${userName}` : ''}!</h2>
-                <p className="muted">Sua conta está conectada. Já estamos carregando seus canais e grupos.</p>
+                <h2>{userName ? t('Tudo pronto, {name}!', { name: userName }) : t('Tudo pronto!')}</h2>
+                <p className="muted">{t('Sua conta está conectada. Já estamos carregando seus canais e grupos.')}</p>
                 <Button variant="primary" size="lg" block iconRight={<ArrowRight size={17} />} onClick={() => void enterApp()}>
-                  Ir para o painel
+                  {t('Ir para o painel')}
                 </Button>
               </div>
             )}
@@ -360,9 +361,9 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
       </motion.div>
 
       <p className="onboarding__foot subtle">
-        Código aberto · Licença MIT · Seus dados nunca saem do seu computador, exceto para o Telegram.
+        {t('Código aberto · Licença MIT · Seus dados nunca saem do seu computador, exceto para o Telegram.')}
         <br />
-        <b>{CREDITS}</b>
+        <b>{t(CREDITS)}</b>
       </p>
     </div>
   )
@@ -383,18 +384,18 @@ function OtherAccounts() {
     try {
       await fn()
     } catch (err) {
-      toast.error('Não foi possível trocar de conta', errorMessage(err))
+      toast.error(t('Não foi possível trocar de conta'), errorMessage(err))
       setBusy(false)
     }
   }
   return (
     <div className="ob-accounts">
       <button type="button" disabled={busy} onClick={() => void act(() => switchTo(other))}>
-        Voltar para {accountName(other)}
+        {t('Voltar para {name}', { name: accountName(other) })}
       </button>
       {!current.primary && !current.user && (
         <button type="button" className="is-danger" disabled={busy} onClick={() => void act(() => remove(current.id))}>
-          Cancelar esta conta nova
+          {t('Cancelar esta conta nova')}
         </button>
       )}
     </div>
