@@ -1,7 +1,7 @@
 {
   "name": "calendarpostg",
   "productName": "CalendarPosTG",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Agende postagens nos seus canais e grupos do Telegram usando sua própria conta. Desenvolvido por: Bypass-dev.",
   "main": "./out/main/index.js",
   "license": "MIT",

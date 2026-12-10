@@ -454,7 +454,17 @@ export function installMockApi(): void {
       ;(listeners[event] ??= new Set()).add(cb)
       return () => listeners[event]?.delete(cb)
     }) as CalendarPosApi['on'],
-    backend: { state: () => delay('ready' as const), error: () => delay(null), onState: () => () => undefined },
+    backend: {
+      // ?failed: simula a abertura que falhou (ex.: dados de uma versão mais nova)
+      state: () => delay(qs.has('failed') ? ('failed' as const) : ('ready' as const)),
+      error: () =>
+        delay(
+          qs.has('failed')
+            ? 'Seus dados foram criados por uma versão mais nova do CalendarPosTG. Instale a versão mais recente para continuar — nada foi alterado.'
+            : null
+        ),
+      onState: () => () => undefined
+    },
     media: {
       pick: () => ok({ items: [demoMedia()], errors: [] }),
       importFiles: () => ok({ items: [], errors: ['Modo demonstração: anexos indisponíveis.'] }),

@@ -18,10 +18,11 @@
  */
 
 import { motion, useReducedMotion } from 'motion/react'
-import { AlertOctagon, RotateCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { CREDITS } from '@shared/meta'
+import { AlertOctagon, Download, ExternalLink, RefreshCw, RotateCw } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { CREDITS, RELEASES_URL } from '@shared/meta'
 import type { BackendState } from '@shared/types'
+import { useUpdate } from '@/store/update'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 const WORD = 'CalendarPos'
@@ -138,6 +139,71 @@ function CinematicMark({ still }: { still: boolean }) {
   )
 }
 
+/**
+ * Na falha de abertura (ex.: dados de uma versão mais nova), oferece a atualização ali mesmo:
+ * baixa e instala sozinho quando dá; senão leva à página de downloads no GitHub.
+ */
+function SplashUpdate() {
+  const status = useUpdate((s) => s.status)
+  const { check, download, install } = useUpdate.getState()
+
+  useEffect(() => {
+    void check()
+  }, [check])
+
+  const open = (url: string): void => void window.calendarpos.app.openExternal(url)
+  const pageUrl = status?.releaseUrl ?? `${RELEASES_URL}/latest`
+  const state = status?.state
+  const auto = status && !status.manual && state !== 'unsupported'
+
+  let main: ReactNode = null
+  if (state === 'checking') {
+    main = (
+      <p className="splash-update__info">
+        <RotateCw size={13} className="spin" /> Procurando a versão mais recente…
+      </p>
+    )
+  } else if (auto && state === 'available') {
+    main = (
+      <button className="btn btn--primary" onClick={() => void download()}>
+        <Download size={15} /> Baixar e instalar a versão {status.version}
+      </button>
+    )
+  } else if (auto && state === 'downloading') {
+    main = (
+      <div className="splash-update__progress">
+        <span>Baixando a versão {status.version}… {Math.round(status.percent ?? 0)}%</span>
+        <i>
+          <b style={{ width: `${Math.max(3, status.percent ?? 0)}%` }} />
+        </i>
+      </div>
+    )
+  } else if (auto && (state === 'downloaded' || state === 'installing')) {
+    main = (
+      <button className="btn btn--primary" disabled={state === 'installing'} onClick={() => void install()}>
+        <RefreshCw size={15} className={state === 'installing' ? 'spin' : undefined} />
+        {state === 'installing' ? 'Instalando…' : 'Reiniciar e instalar agora'}
+      </button>
+    )
+  } else {
+    main = (
+      <button className="btn btn--primary" onClick={() => open(pageUrl)}>
+        <Download size={15} /> Baixar a versão mais recente
+      </button>
+    )
+  }
+
+  return (
+    <div className="splash-update">
+      {main}
+      <button className="link-btn" onClick={() => open(pageUrl)}>
+        Abrir a página de downloads <ExternalLink size={12} />
+      </button>
+      <span className="splash-update__note">Seus agendamentos, rascunhos e contas são mantidos.</span>
+    </div>
+  )
+}
+
 export function Splash({ state }: { state: BackendState | null }) {
   const failed = state === 'failed'
   const still = !!useReducedMotion()
@@ -148,6 +214,8 @@ export function Splash({ state }: { state: BackendState | null }) {
   }, [failed])
 
   const d = (s: number): number => (still ? 0 : s)
+  // Dados gravados por uma versão mais nova: não é defeito, só falta atualizar
+  const outdated = !!reason && /versão mais nova/i.test(reason)
 
   return (
     <div className={`splash cine drag${still ? ' is-still' : ''}`}>
@@ -191,10 +259,11 @@ export function Splash({ state }: { state: BackendState | null }) {
           <motion.div className="splash__error" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <AlertOctagon size={20} />
             <div>
-              <b>Não foi possível iniciar o serviço interno.</b>
+              <b>{outdated ? 'Este app está desatualizado.' : 'Não foi possível iniciar o serviço interno.'}</b>
               <p className="muted">
                 {reason ?? 'Verifique se o Python e as dependências do backend estão instalados (veja o README) e reinicie o app.'}
               </p>
+              <SplashUpdate />
             </div>
           </motion.div>
         ) : (

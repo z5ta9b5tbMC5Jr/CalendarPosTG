@@ -69,3 +69,13 @@
 .cine.is-still .cine__stars--far { opacity: 0.45; }
 .cine.is-still .cine__grain, .cine.is-still .cine__progress span, .cine.is-still .cine__text { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cine__grain { display: none; } }
+
+/* Atualização oferecida na falha de abertura */
+.splash-update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; color: var(--text); }
+.splash-update .btn { -webkit-app-region: no-drag; }
+.splash-update .link-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; -webkit-app-region: no-drag; }
+.splash-update__note { flex-basis: 100%; font-size: 12px; color: var(--text-3, rgba(220, 215, 245, 0.55)); }
+.splash-update__info { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--text-2, inherit); }
+.splash-update__progress { display: flex; flex-direction: column; gap: 6px; min-width: 240px; font-size: 13px; }
+.splash-update__progress i { display: block; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.splash-update__progress b { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.3s ease; }
