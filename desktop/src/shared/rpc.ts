@@ -18,6 +18,9 @@ import type {
   BulkParams,
   BulkResult,
   Chat,
+  ChatStats,
+  PostAnalytics,
+  PostAnalyticsDetail,
   Draft,
   DraftInput,
   Folder,
@@ -56,6 +59,9 @@ export interface RpcMethods {
 
   'chats.list': { params: { refresh?: boolean }; result: Chat[] }
   'chats.setFavorite': { params: { id: number; favorite: boolean }; result: Chat[] }
+  'chats.stats': { params: Record<string, never>; result: ChatStats[] }
+  'posts.analytics': { params: { id: number; refresh?: boolean }; result: PostAnalytics }
+  'posts.analyticsDetail': { params: { id: number; chatId: number; refresh?: boolean }; result: PostAnalyticsDetail }
   'chats.topics': { params: { id: number }; result: ForumTopic[] }
   'chats.setDefaultTopic': { params: { id: number; topicId: number | null; topicTitle: string | null }; result: Chat[] }
   'chats.avatar': { params: { id: number }; result: string | null }
@@ -133,6 +139,9 @@ export const RENDERER_METHODS: ReadonlySet<string> = new Set<RpcMethod>([
   'auth.logout',
   'chats.list',
   'chats.setFavorite',
+  'chats.stats',
+  'posts.analytics',
+  'posts.analyticsDetail',
   'chats.avatar',
   'posts.list',
   'posts.get',

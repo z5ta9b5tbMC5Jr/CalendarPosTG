@@ -309,3 +309,19 @@
 .premium-emoji__packs { flex: 1; min-width: 0; }
 .premium-emoji__packs .hscroll__content { gap: 2px; }
 .target-option__owner { color: #f5b83d; flex: none; margin-left: 4px; }
+
+/* Muitos destinos: resumo recolhível — Desenvolvido por: Bypass-dev */
+.targets__summary { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 10px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); }
+.targets__stack { display: flex; flex: none; }
+.targets__stack > * { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface-2); border-radius: 50%; }
+.targets__stack > *:first-child { margin-left: 0; }
+.targets__summary-text { display: flex; flex-direction: column; min-width: 0; }
+.targets__summary-text b { font-size: 13.5px; }
+.targets__summary-text span { font-size: 12px; color: var(--text-3); }
+.targets__summary .chip { gap: 5px; }
+.targets__filter { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; margin-bottom: 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text-3); }
+.targets__filter input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 13px; }
+.targets__chips.is-scroll:not(.is-collapsed) { max-height: 232px; overflow-y: auto; padding-right: 4px; }
+.chip.chip--danger { color: var(--danger); background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.4); }
+.targets__summary-text span, .targets__summary-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.targets__summary .chip { flex: none; }

@@ -32,6 +32,13 @@ const chats: Chat[] = [
   { id: -1005, kind: 'group', title: 'Equipe Marketing', username: null, members: 14, favorite: false, available: true, owner: false, forum: false, defaultTopicId: null, defaultTopicTitle: null },
   { id: 42, kind: 'self', title: 'Mensagens salvas', username: null, members: null, favorite: false, available: true, owner: false, forum: false, defaultTopicId: null, defaultTopicTitle: null }
 ]
+// ?many: muitos canais, para testar listas grandes
+if (qs.has('many')) {
+  const names = ['Concurso Banco do Brasil', 'Polícia Federal', 'INSS Técnico', 'Caixa Escriturário', 'Receita Federal', 'TRT Analista', 'Petrobras Nível Médio', 'Correios Agente']
+  for (let i = 0; i < 80; i++) {
+    chats.push({ id: -5000 - i, kind: i % 5 === 0 ? 'megagroup' : 'channel', title: `${names[i % names.length]} ${i + 1}`, username: null, members: 40 + ((i * 937) % 9000), favorite: false, available: true, owner: i % 7 === 0, forum: false, defaultTopicId: null, defaultTopicTitle: null })
+  }
+}
 
 let seq = 20
 function post(status: PostStatus, sendOffset: number, source: string, targets: number[], extra: Partial<Post> = {}): Post {
@@ -53,9 +60,9 @@ function post(status: PostStatus, sendOffset: number, source: string, targets: n
       chatId: cid,
       chatTitle: chats.find((c) => c.id === cid)!.title,
       status: status === 'sent' ? 'sent' : status === 'failed' ? 'failed' : 'pending',
-      messageIds: [],
+      messageIds: status === 'sent' ? [id * 100 + i] : [],
       error: status === 'failed' ? 'É preciso ser administrador com permissão de postar.' : null,
-      sentAt: null,
+      sentAt: status === 'sent' ? iso(sendOffset) : null,
       deletedAt: null,
       sendAt: (extra.sendAt as string | undefined) ?? iso(sendOffset),
       deleteAt: (extra.deleteAt as string | null | undefined) ?? null,
@@ -233,6 +240,68 @@ function handle(method: string, p: Record<string, unknown>): unknown {
     case 'settings.set':
       settings = { ...settings, ...(p.values as Partial<Settings>) }
       return settings
+    case 'posts.analytics': {
+      const post = posts.find((x) => x.id === (p as { id: number }).id)
+      const targets = (post?.targets ?? []).map((t, i) => {
+        const chat = chats.find((c) => c.id === t.chatId)
+        const live = t.status === 'sent' || t.status === 'delete_failed'
+        const isChannel = chat?.kind === 'channel'
+        return {
+          chatId: t.chatId, chatTitle: t.chatTitle, kind: chat?.kind ?? null, messageId: 100 + i, status: t.status, sentAt: t.sentAt,
+          available: live, views: live && isChannel ? 1330 - i * 410 : null, forwards: live ? 12 - i * 4 : null,
+          replies: live ? 6 - i : null, reactions: live ? 41 - i * 15 : 0, error: live ? null : 'Post apagado deste destino.'
+        }
+      })
+      const on = targets.filter((t) => t.available)
+      return delay({
+        postId: post?.id ?? 0,
+        fetchedAt: Date.now() / 1000 - 20,
+        totals: {
+          views: on.some((t) => t.views != null) ? on.reduce((s, t) => s + (t.views ?? 0), 0) : null,
+          forwards: on.reduce((s, t) => s + (t.forwards ?? 0), 0),
+          reactions: on.reduce((s, t) => s + t.reactions, 0),
+          replies: on.reduce((s, t) => s + (t.replies ?? 0), 0)
+        },
+        reactions: [
+          { emoji: '🔥', customEmojiId: null, count: 23 },
+          { emoji: '❤', customEmojiId: null, count: 11 },
+          { emoji: '👏', customEmojiId: null, count: 7 },
+          { emoji: '⭐', customEmojiId: null, count: 3 }
+        ],
+        targets
+      }, 500)
+    }
+    case 'posts.analyticsDetail': {
+      const start = Date.now() - 48 * 3600_000
+      let acc = 0
+      const graph = Array.from({ length: 48 }, (_, i) => {
+        const v = Math.round(260 * Math.exp(-i / 7) + 8 + (i % 5) * 3)
+        acc += v
+        return [start + i * 3600_000, v] as [number, number]
+      })
+      void acc
+      return delay({ postId: (p as { id: number }).id, chatId: (p as { chatId: number }).chatId, canViewStats: true, publicForwards: 4, graph, reason: null }, 400)
+    }
+    case 'chats.stats': {
+      // Calcula a partir dos posts de demonstração
+      const m = new Map<number, { chatId: number; scheduled: number; published: number; lastSentAt: string | null; nextSendAt: string | null }>()
+      for (const p of posts) {
+        for (const t of p.targets) {
+          const s = m.get(t.chatId) ?? { chatId: t.chatId, scheduled: 0, published: 0, lastSentAt: null, nextSendAt: null }
+          const at = t.sendAt ?? p.sendAt
+          if (p.status === 'scheduled' && t.status === 'pending') {
+            s.scheduled++
+            if (!s.nextSendAt || at < s.nextSendAt) s.nextSendAt = at
+          }
+          if (t.status === 'sent' || t.status === 'deleted' || t.status === 'delete_failed') {
+            s.published++
+            if (t.sentAt && (!s.lastSentAt || t.sentAt > s.lastSentAt)) s.lastSentAt = t.sentAt
+          }
+          m.set(t.chatId, s)
+        }
+      }
+      return delay([...m.values()])
+    }
     case 'chats.list':
     case 'chats.setFavorite':
       if (method === 'chats.setFavorite') {

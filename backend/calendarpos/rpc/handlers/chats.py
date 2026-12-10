@@ -46,7 +46,11 @@ def register(d: Dispatcher, ctx: Context) -> None:
         ctx.chats.set_default_topic(chat_id, topic_id, title)
         return ctx.chats.list()
 
+    async def stats(_p: dict[str, Any]) -> Any:
+        return ctx.chats.stats()
+
     d.register("chats.list", list_chats)
+    d.register("chats.stats", stats)
     d.register("chats.topics", topics)
     d.register("chats.setDefaultTopic", set_default_topic)
     d.register("chats.setFavorite", set_favorite)

@@ -130,7 +130,15 @@ def register(d: Dispatcher, ctx: Context) -> None:
     async def stats(_: dict[str, Any]) -> Any:
         return ctx.posts.stats(now_iso())
 
+    async def analytics(p: dict[str, Any]) -> Any:
+        return await ctx.analytics.overview(pid(p), refresh=v.opt_bool(p, "refresh", False))
+
+    async def analytics_detail(p: dict[str, Any]) -> Any:
+        return await ctx.analytics.detail(pid(p), v.req_int(p, "chatId"), refresh=v.opt_bool(p, "refresh", False))
+
     d.register("posts.list", list_posts)
+    d.register("posts.analytics", analytics)
+    d.register("posts.analyticsDetail", analytics_detail)
     d.register("posts.get", get)
     d.register("posts.create", create)
     d.register("posts.update", update)

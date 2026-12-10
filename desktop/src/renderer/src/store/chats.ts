@@ -4,7 +4,7 @@
  */
 
 import { create } from 'zustand'
-import type { Chat, ForumTopic } from '@shared/types'
+import type { Chat, ChatStats, ForumTopic } from '@shared/types'
 import { rpc } from '@/lib/rpc'
 
 interface ChatsState {
@@ -12,6 +12,9 @@ interface ChatsState {
   loaded: boolean
   refreshing: boolean
   avatars: Record<number, string | null | undefined>
+  /** Números por destino (fila, publicados, próximo envio) */
+  stats: Record<number, ChatStats>
+  loadStats: () => Promise<void>
   /** Tópicos já carregados de cada grupo-fórum */
   topics: Record<number, ForumTopic[] | undefined>
   loadTopics: (id: number, force?: boolean) => Promise<ForumTopic[]>
@@ -30,6 +33,14 @@ export const useChats = create<ChatsState>((set, get) => ({
   refreshing: false,
   avatars: {},
   topics: {},
+  stats: {},
+
+  loadStats: async () => {
+    const list = await rpc('chats.stats', {})
+    const stats: Record<number, ChatStats> = {}
+    for (const s of list) stats[s.chatId] = s
+    set({ stats })
+  },
 
   loadTopics: async (id, force = false) => {
     const cached = get().topics[id]
@@ -69,5 +80,5 @@ export const useChats = create<ChatsState>((set, get) => ({
       .finally(() => inflight.delete(id))
   },
 
-  reset: () => set({ list: [], loaded: false, avatars: {}, topics: {} })
+  reset: () => set({ list: [], loaded: false, avatars: {}, topics: {}, stats: {} })
 }))

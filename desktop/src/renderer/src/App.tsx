@@ -28,6 +28,7 @@ import { useDrafts } from '@/store/drafts'
 import { useUpdate } from '@/store/update'
 import { UpdatePrompt } from '@/components/settings/UpdatePrompt'
 import { SaveTemplateHost } from '@/components/templates/SaveTemplateHost'
+import { PostStatsHost } from '@/components/analytics/PostStatsHost'
 import { AccountSwitchOverlay } from '@/components/accounts/AccountSwitcher'
 import { useTemplates } from '@/store/templates'
 import { useCustomEmoji } from '@/store/customEmoji'
@@ -77,6 +78,7 @@ function Shell() {
     <div className="shell">
       <UpdatePrompt />
       <SaveTemplateHost />
+      <PostStatsHost />
       <Sidebar />
       <div className="shell__main">
         <TitleBar />

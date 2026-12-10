@@ -149,6 +149,34 @@ class ChatsRepo:
             (topic_id, topic_title if topic_id is not None else None, chat_id),
         )
 
+    def stats(self) -> list[dict[str, Any]]:
+        """Números de cada destino: posts na fila, publicados e datas do último e do próximo envio."""
+        rows = self.db.all(
+            """
+            SELECT t.chat_id,
+                   SUM(CASE WHEN t.status = :pending AND p.status = :scheduled THEN 1 ELSE 0 END) AS scheduled,
+                   SUM(CASE WHEN t.status IN (:sent, :delete_failed, :deleted) THEN 1 ELSE 0 END) AS published,
+                   MAX(CASE WHEN t.status IN (:sent, :delete_failed, :deleted) THEN t.sent_at END) AS last_sent_at,
+                   MIN(CASE WHEN t.status = :pending AND p.status = :scheduled THEN t.send_at END) AS next_send_at
+              FROM post_targets t JOIN posts p ON p.id = t.post_id
+             GROUP BY t.chat_id
+            """,
+            {
+                "pending": T_PENDING, "scheduled": POST_SCHEDULED, "sent": T_SENT,
+                "delete_failed": T_DELETE_FAILED, "deleted": T_DELETED,
+            },
+        )
+        return [
+            {
+                "chatId": r["chat_id"],
+                "scheduled": int(r["scheduled"] or 0),
+                "published": int(r["published"] or 0),
+                "lastSentAt": r["last_sent_at"],
+                "nextSendAt": r["next_send_at"],
+            }
+            for r in rows
+        ]
+
     def set_favorite(self, chat_id: int, favorite: bool) -> None:
         self.db.execute("UPDATE chats SET favorite = ? WHERE id = ?", (int(favorite), chat_id))
 

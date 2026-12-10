@@ -5,7 +5,7 @@
 
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, Crown, Folders, Megaphone, Plus, RefreshCw, Search, Star, Users, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Crown, Folders, Megaphone, Plus, RefreshCw, Search, Star, Users, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { Chat } from '@shared/types'
 import { ChatAvatar } from '@/components/ui/Avatar'
@@ -22,6 +22,9 @@ export const KIND_LABEL: Record<Chat['kind'], string> = {
   self: 'Mensagens salvas'
 }
 
+/** A partir de quantos destinos a lista vira um resumo recolhível */
+const COLLAPSE_AT = 8
+
 export function TargetPicker({ value, onChange, invalid }: { value: number[]; onChange: (ids: number[]) => void; invalid?: boolean }) {
   const chats = useChats((s) => s.list)
   const refreshing = useChats((s) => s.refreshing)
@@ -29,6 +32,9 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [chipQ, setChipQ] = useState('')
+  const [confirmClear, setConfirmClear] = useState(false)
   const [filter, setFilter] = useState<'all' | 'mine' | 'channel' | 'group' | 'fav'>('all')
   const folders = useFolders((s) => s.list)
   /** Pasta → ids que ainda existem na conta */
@@ -55,11 +61,68 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
   const toggle = (id: number): void => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
   const allVisibleSelected = filtered.length > 0 && filtered.every((c) => value.includes(c.id))
 
+  // Muitos destinos: mostra um resumo e a lista só quando pedir (não polui o compositor)
+  const collapsible = selected.length > COLLAPSE_AT
+  const showChips = !collapsible || expanded
+  const channels = selected.filter((c) => c.kind === 'channel').length
+  const groups = selected.filter((c) => c.kind === 'group' || c.kind === 'megagroup').length
+  const saved = selected.some((c) => c.kind === 'self')
+  const chipTerm = chipQ.trim().toLowerCase()
+  const chips = collapsible && chipTerm ? selected.filter((c) => c.title.toLowerCase().includes(chipTerm)) : selected
+
   return (
     <div className={clsx('targets', invalid && 'is-invalid')}>
-      <div className="targets__chips">
+      {collapsible && (
+        <div className="targets__summary">
+          <div className="targets__stack" aria-hidden>
+            {selected.slice(0, 5).map((c) => (
+              <ChatAvatar key={c.id} id={c.id} title={c.title} kind={c.kind} size={26} />
+            ))}
+          </div>
+          <div className="grow targets__summary-text">
+            <b>{selected.length} destinos selecionados</b>
+            <span>
+              {[
+                channels && `${channels} ${channels === 1 ? 'canal' : 'canais'}`,
+                groups && `${groups} ${groups === 1 ? 'grupo' : 'grupos'}`,
+                saved && 'Mensagens salvas'
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+          <button type="button" className="chip" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {expanded ? 'Ocultar lista' : 'Ver lista'}
+          </button>
+          <button
+            type="button"
+            className={clsx('chip', confirmClear && 'chip--danger')}
+            onClick={() => {
+              if (!confirmClear) {
+                setConfirmClear(true)
+                setTimeout(() => setConfirmClear(false), 3000)
+                return
+              }
+              setConfirmClear(false)
+              onChange([])
+            }}
+            title="Remover todos os destinos"
+          >
+            <X size={13} /> {confirmClear ? 'Remover todos?' : 'Limpar'}
+          </button>
+        </div>
+      )}
+      {collapsible && expanded && (
+        <div className="targets__filter">
+          <Search size={14} />
+          <input placeholder="Filtrar destinos escolhidos…" value={chipQ} onChange={(e) => setChipQ(e.target.value)} />
+          {chipTerm && <span className="muted">{chips.length}</span>}
+        </div>
+      )}
+      <div className={clsx('targets__chips', collapsible && 'is-scroll', !showChips && 'is-collapsed')}>
         <AnimatePresence initial={false}>
-          {selected.map((c) => (
+          {showChips && chips.map((c) => (
             <motion.span
               key={c.id}
               layout

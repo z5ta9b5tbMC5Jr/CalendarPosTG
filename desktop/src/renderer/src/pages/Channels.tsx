@@ -5,9 +5,11 @@
 
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { Crown, FolderPen, FolderPlus, Folders, Megaphone, PenSquare, Radio, RefreshCw, Search, Send, Star, Users } from 'lucide-react'
-import { type CSSProperties, useMemo, useState } from 'react'
-import type { Folder } from '@shared/types'
+import { CalendarClock, Crown, FolderPen, FolderPlus, Folders, Megaphone, PenSquare, Radio, RefreshCw, Search, Send, Star, Users } from 'lucide-react'
+import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+import type { Chat, Folder } from '@shared/types'
+import { ChatScheduleModal } from '@/components/chats/ChatScheduleModal'
+import { ChatSortMenu, loadSort, sortChats, type ChatSortKey } from '@/components/chats/ChatSort'
 import { TopicSelect } from '@/components/composer/TopicSelect'
 import { FolderEditor } from '@/components/folders/FolderEditor'
 import { FolderMenu } from '@/components/folders/FolderMenu'
@@ -16,7 +18,7 @@ import { ChatAvatar } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { EmptyState, PageHeader } from '@/components/ui/Misc'
-import { compactNumber } from '@/lib/format'
+import { compactNumber, friendlyDateTime } from '@/lib/format'
 import { errorMessage } from '@/lib/rpc'
 import { useApp } from '@/store/app'
 import { useChats } from '@/store/chats'
@@ -33,7 +35,18 @@ export function ChannelsPage() {
   const setFavorite = useChats((s) => s.setFavorite)
   const setDefaultTopic = useChats((s) => s.setDefaultTopic)
   const byId = usePosts((s) => s.byId)
+  const stats = useChats((s) => s.stats)
+  const loadStats = useChats((s) => s.loadStats)
   const navigate = useApp((s) => s.navigate)
+  const [sort, setSort] = useState<ChatSortKey>(loadSort)
+  const [onlyQueued, setOnlyQueued] = useState(false)
+  const [scheduleOf, setScheduleOf] = useState<Chat | null>(null)
+
+  // Números por destino: recarrega quando as postagens mudam (agendou, enviou, cancelou…)
+  useEffect(() => {
+    const id = setTimeout(() => void loadStats().catch(() => undefined), 250)
+    return () => clearTimeout(id)
+  }, [byId, loadStats])
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
   const folders = useFolders((s) => s.list)
@@ -44,24 +57,58 @@ export function ChannelsPage() {
   /** Só os chats da pasta que ainda existem na conta */
   const liveIds = (f: Folder): number[] => f.chatIds.filter((id) => known.has(id))
 
-  const scheduledByChat = useMemo(() => {
-    const m = new Map<number, number>()
-    for (const p of Object.values(byId)) {
-      if (p.status !== 'scheduled') continue
-      for (const t of p.targets) m.set(t.chatId, (m.get(t.chatId) ?? 0) + 1)
-    }
-    return m
-  }, [byId])
+  /** Na fila de cada destino (só destinos ainda pendentes) */
+  const queued = (id: number): number => stats[id]?.scheduled ?? 0
 
-  const list = chats.filter((c) => {
-    if (activeFolder && !activeFolder.chatIds.includes(c.id)) return false
-    if (filter === 'channel' && c.kind !== 'channel') return false
-    if (filter === 'group' && !(c.kind === 'group' || c.kind === 'megagroup')) return false
-    if (filter === 'fav' && !c.favorite) return false
-    if (filter === 'mine' && !c.owner) return false
-    const term = q.trim().toLowerCase()
-    return !term || c.title.toLowerCase().includes(term) || (c.username ?? '').toLowerCase().includes(term)
-  })
+  // Escopo: a pasta aberta ou todas as conversas. Os contadores das abas contam só esse escopo.
+  const scope = useMemo(() => {
+    if (!activeFolder) return chats
+    const ids = new Set(activeFolder.chatIds)
+    return chats.filter((c) => ids.has(c.id))
+  }, [chats, activeFolder])
+  const matches = (c: Chat, f: Filter): boolean =>
+    f === 'all' ||
+    (f === 'channel' && c.kind === 'channel') ||
+    (f === 'group' && (c.kind === 'group' || c.kind === 'megagroup')) ||
+    (f === 'fav' && c.favorite) ||
+    (f === 'mine' && c.owner)
+  const counts = useMemo(() => {
+    const n: Record<Filter, number> = { all: scope.length, mine: 0, channel: 0, group: 0, fav: 0 }
+    for (const c of scope) for (const f of ['mine', 'channel', 'group', 'fav'] as const) if (matches(c, f)) n[f]++
+    return n
+  }, [scope])
+
+  const queuedInScope = scope.filter((c) => queued(c.id) > 0).length
+  const term = q.trim().toLowerCase()
+  const list = sortChats(
+    scope.filter((c) => {
+      if (!matches(c, filter)) return false
+      if (onlyQueued && queued(c.id) === 0) return false
+      return !term || c.title.toLowerCase().includes(term) || (c.username ?? '').toLowerCase().includes(term)
+    }),
+    sort,
+    stats
+  )
+
+  const postHere = (c: Chat): void =>
+    navigate('composer', {
+      composer: {
+        template: {
+          id: 0,
+          source: '',
+          html: '',
+          options: { silent: false, disablePreview: false, pin: false },
+          note: null,
+          sendAt: new Date().toISOString(),
+          deleteAt: null,
+          status: 'scheduled',
+          createdAt: '',
+          updatedAt: '',
+          media: [],
+          targets: [{ id: 0, chatId: c.id, chatTitle: c.title, status: 'pending', messageIds: [], error: null, sentAt: null, deletedAt: null, sendAt: null, deleteAt: null, topicId: c.defaultTopicId, topicTitle: c.defaultTopicTitle }]
+        }
+      }
+    })
 
   const refresh = async (): Promise<void> => {
     try {
@@ -150,11 +197,11 @@ export function ChannelsPage() {
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'Todos', count: chats.length },
-            { value: 'mine', label: 'Meus', icon: <Crown size={14} />, count: chats.filter((c) => c.owner).length || undefined },
-            { value: 'channel', label: 'Canais', icon: <Megaphone size={14} /> },
-            { value: 'group', label: 'Grupos', icon: <Users size={14} /> },
-            { value: 'fav', label: 'Favoritos', icon: <Star size={14} /> }
+            { value: 'all', label: 'Todos', count: counts.all },
+            { value: 'mine', label: 'Meus', icon: <Crown size={14} />, count: counts.mine || undefined },
+            { value: 'channel', label: 'Canais', icon: <Megaphone size={14} />, count: counts.channel || undefined },
+            { value: 'group', label: 'Grupos', icon: <Users size={14} />, count: counts.group || undefined },
+            { value: 'fav', label: 'Favoritos', icon: <Star size={14} />, count: counts.fav || undefined }
           ]}
         />
         <div className="grow" />
@@ -162,6 +209,23 @@ export function ChannelsPage() {
           <Search size={15} />
           <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+      </div>
+      <div className="toolbar chat-subbar">
+        <button
+          type="button"
+          className={clsx('chip chat-queued-toggle', onlyQueued && 'is-active')}
+          aria-pressed={onlyQueued}
+          onClick={() => setOnlyQueued((v) => !v)}
+          title="Mostrar só os destinos com postagem agendada"
+        >
+          <CalendarClock size={13} /> Com agendamento
+          {queuedInScope > 0 && <span className="chip__count">{queuedInScope}</span>}
+        </button>
+        <ChatSortMenu value={sort} onChange={setSort} />
+        <div className="grow" />
+        <span className="chat-subbar__count">
+          {list.length} {list.length === 1 ? 'destino' : 'destinos'}
+        </span>
       </div>
 
       {list.length === 0 ? (
@@ -172,8 +236,12 @@ export function ChannelsPage() {
             activeFolder && !liveIds(activeFolder).length
               ? 'Adicione canais e grupos a esta pasta para publicar em todos de uma vez.'
               : chats.length
-                ? filter === 'mine'
-                  ? 'Nenhum canal ou grupo criado por esta conta. Se você criou algum agora, sincronize a lista.'
+                ? onlyQueued
+                  ? 'Nenhum destino deste filtro tem postagem agendada.'
+                  : filter === 'mine'
+                  ? activeFolder
+                    ? 'Nenhum canal ou grupo desta pasta foi criado por esta conta.'
+                    : 'Nenhum canal ou grupo criado por esta conta. Se você criou algum agora, sincronize a lista.'
                   : 'Ajuste o filtro ou a busca.'
                 : 'Você precisa ser admin com permissão de postar em canais, ou membro de grupos.'
           }
@@ -188,7 +256,8 @@ export function ChannelsPage() {
       ) : (
         <div className="chat-grid">
           {list.map((c, i) => {
-            const pending = scheduledByChat.get(c.id) ?? 0
+            const pending = queued(c.id)
+            const st = stats[c.id]
             return (
               <motion.div
                 key={c.id}
@@ -226,8 +295,24 @@ export function ChannelsPage() {
                       <Users size={12} /> {compactNumber(c.members)}
                     </span>
                   )}
-                  <span className={clsx(pending > 0 && 'is-accent')}>{pending} na fila</span>
+                  {pending > 0 ? (
+                    <button type="button" className="chat-card__queue is-accent" onClick={() => setScheduleOf(c)} title="Ver as postagens agendadas para este destino">
+                      <CalendarClock size={12} /> {pending} na fila
+                    </button>
+                  ) : (
+                    <span>0 na fila</span>
+                  )}
+                  {(st?.published ?? 0) > 0 && (
+                    <span title={st?.lastSentAt ? `Última publicação: ${friendlyDateTime(st.lastSentAt)}` : undefined}>
+                      <Send size={12} /> {compactNumber(st!.published)} {st!.published === 1 ? 'publicada' : 'publicadas'}
+                    </span>
+                  )}
                 </div>
+                {st?.nextSendAt && pending > 0 && (
+                  <button type="button" className="chat-card__next" onClick={() => setScheduleOf(c)}>
+                    Próximo: {friendlyDateTime(st.nextSendAt)}
+                  </button>
+                )}
                 {c.forum && (
                   <div className="chat-card__topic">
                     <span>Tópico padrão</span>
@@ -250,26 +335,7 @@ export function ChannelsPage() {
                   variant="soft"
                   block
                   icon={<PenSquare size={14} />}
-                  onClick={() =>
-                    navigate('composer', {
-                      composer: {
-                        template: {
-                          id: 0,
-                          source: '',
-                          html: '',
-                          options: { silent: false, disablePreview: false, pin: false },
-                          note: null,
-                          sendAt: new Date().toISOString(),
-                          deleteAt: null,
-                          status: 'scheduled',
-                          createdAt: '',
-                          updatedAt: '',
-                          media: [],
-                          targets: [{ id: 0, chatId: c.id, chatTitle: c.title, status: 'pending', messageIds: [], error: null, sentAt: null, deletedAt: null, sendAt: null, deleteAt: null, topicId: c.defaultTopicId, topicTitle: c.defaultTopicTitle }]
-                        }
-                      }
-                    })
-                  }
+                  onClick={() => postHere(c)}
                 >
                   Postar aqui
                 </Button>
@@ -278,6 +344,8 @@ export function ChannelsPage() {
           })}
         </div>
       )}
+
+      <ChatScheduleModal chat={scheduleOf} onClose={() => setScheduleOf(null)} onPostHere={(c) => postHere(c)} />
 
       <FolderEditor
         open={!!editor}

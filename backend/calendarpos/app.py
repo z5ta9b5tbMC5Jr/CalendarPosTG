@@ -44,6 +44,7 @@ from .storage.repositories import (
     SettingsRepo,
     TemplatesRepo,
 )
+from .telegram.analytics import PostAnalyticsService
 from .telegram.emoji import CustomEmojiService
 from .telegram.service import S_API_HASH, S_API_ID, TelegramService
 
@@ -73,6 +74,7 @@ class Context:
         self.media = MediaService(self.media_repo, paths)
         self.telegram = TelegramService(self.secrets, self.chats, paths, emit)
         self.emoji = CustomEmojiService(self.telegram, paths)
+        self.analytics = PostAnalyticsService(self.telegram, self.posts, self.chats)
         self.scheduler = Scheduler(
             self.posts, self.media_repo, self.media, self.telegram, self.activity, self.settings, emit
         )

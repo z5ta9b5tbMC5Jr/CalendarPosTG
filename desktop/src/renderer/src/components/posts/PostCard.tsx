@@ -21,6 +21,8 @@ import {
   VolumeX,
   XCircle
 } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
+import { hasStats, usePostStats } from '@/components/analytics/PostStatsHost'
 import { type MouseEvent, useRef, useState } from 'react'
 import { SelectCheck } from './SelectCheck'
 import type { ChatKind, Post, PostTarget, TargetStatus } from '@shared/types'
@@ -153,6 +155,19 @@ export function PostCard({
             </span>
           )}
           <div className="grow" />
+          {hasStats(post) && !selecting && (
+            <button
+              type="button"
+              className="post-card__stats-btn"
+              onClick={(e) => {
+                e.stopPropagation()
+                usePostStats.getState().open(post)
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <BarChart3 size={13} /> Estatísticas
+            </button>
+          )}
           <IconButton ref={menuRef} label="Ações" size="sm" onClick={() => setMenuOpen((o) => !o)} active={menuOpen}>
             <MoreHorizontal size={16} />
           </IconButton>

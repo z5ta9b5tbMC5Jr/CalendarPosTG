@@ -173,6 +173,59 @@ export interface Chat {
   defaultTopicTitle: string | null
 }
 
+/** Reação somada nas estatísticas (emoji comum ou Premium) */
+export interface AnalyticsReaction {
+  emoji: string | null
+  customEmojiId: string | null
+  count: number
+}
+
+export interface AnalyticsTarget {
+  chatId: number
+  chatTitle: string
+  kind: ChatKind | null
+  messageId: number | null
+  status: TargetStatus
+  sentAt: string | null
+  available: boolean
+  /** null: o destino não conta visualizações (grupos) */
+  views: number | null
+  forwards: number | null
+  replies: number | null
+  reactions: number
+  error: string | null
+}
+
+export interface PostAnalytics {
+  postId: number
+  /** segundos desde 1970 */
+  fetchedAt: number
+  totals: { views: number | null; forwards: number; reactions: number; replies: number }
+  reactions: AnalyticsReaction[]
+  targets: AnalyticsTarget[]
+}
+
+export interface PostAnalyticsDetail {
+  postId: number
+  chatId: number
+  canViewStats: boolean
+  publicForwards: number | null
+  /** [ms, visualizações] */
+  graph: [number, number][]
+  reason: string | null
+}
+
+/** Números de um destino (canal/grupo) */
+export interface ChatStats {
+  chatId: number
+  /** Posts agendados ainda por enviar a este destino */
+  scheduled: number
+  /** Publicações já feitas aqui (inclui as apagadas depois) */
+  published: number
+  lastSentAt: string | null
+  nextSendAt: string | null
+}
+
 export interface TgUser {
   id: number
   firstName: string

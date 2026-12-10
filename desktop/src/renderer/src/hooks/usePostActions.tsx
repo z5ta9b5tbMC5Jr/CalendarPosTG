@@ -4,6 +4,8 @@
  */
 
 import { Ban, Copy, Pencil, RotateCcw, Send, Star, Trash2, TimerOff, Eraser } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
+import { hasStats, usePostStats } from '@/components/analytics/PostStatsHost'
 import type { Post } from '@shared/types'
 import type { MenuItem } from '@/components/ui/Popover'
 import { friendlyDateTime } from '@/lib/format'
@@ -154,6 +156,7 @@ export function usePostActions() {
       items.push({ label: 'Editar', icon: <Pencil size={15} />, onSelect: () => edit(post) })
     items.push({ label: 'Duplicar', icon: <Copy size={15} />, onSelect: () => void duplicate(post) })
     items.push({ label: 'Salvar como modelo', icon: <Star size={15} />, onSelect: () => saveAsTemplate(post) })
+    if (hasStats(post)) items.push({ label: 'Estatísticas', icon: <BarChart3 size={15} />, onSelect: () => usePostStats.getState().open(post) })
     if (['scheduled', 'missed', 'cancelled'].includes(s))
       items.push({ label: 'Publicar agora', icon: <Send size={15} />, onSelect: () => void sendNow(post) })
     if (['failed', 'partial'].includes(s))
