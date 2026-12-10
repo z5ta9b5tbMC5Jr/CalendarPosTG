@@ -4,6 +4,6 @@
 Desenvolvido por: Bypass-dev
 """
 
-from . import activity, auth, chats, drafts, folders, media, posts, settings
+from . import activity, auth, chats, drafts, emoji, folders, media, posts, settings, templates
 
-ALL = (auth, chats, posts, drafts, folders, media, settings, activity)
+ALL = (auth, chats, posts, drafts, folders, templates, emoji, media, settings, activity)

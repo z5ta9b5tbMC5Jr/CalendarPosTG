@@ -10,8 +10,10 @@
  *   2) npx electron scripts/screenshots.cjs scripts/screenshots.json <pasta-saida>
  *   3) python ../scripts/readme_assets.py <pasta-saida>
  *
- * Cada item do roteiro: { name, query, storage?, steps?: [{ js, wait }], width?, height? }
+ * Cada item do roteiro: { name, query, storage?, steps?: [{ js, wait }], width?, height?, settle?, after? }
  * Helpers disponíveis nos passos: __click(seletor, texto?), __type(seletor, valor, indice?)
+ * Passos também aceitam teclado real: { text: "digitado" } e { key: "Enter", mods?: ["control"] },
+ * e { print: "expressão JS" } para registrar um valor no terminal.
  *
  * Desenvolvido por: Bypass-dev
  */
@@ -72,13 +74,22 @@ app.whenReady().then(async () => {
     await wait(s.settle ?? 3000)
     for (const step of s.steps ?? []) {
       try {
-        await w.webContents.executeJavaScript(HELPERS + step.js + '; true')
+        if (step.js) await w.webContents.executeJavaScript(HELPERS + step.js + '; true')
+        if (step.text) await w.webContents.insertText(step.text)
+        if (step.key) {
+          const mods = step.mods ?? []
+          w.webContents.sendInputEvent({ type: 'keyDown', keyCode: step.key, modifiers: mods })
+          if ((step.key.length === 1 || step.key === 'Enter') && !mods.length)
+            w.webContents.sendInputEvent({ type: 'char', keyCode: step.key === 'Enter' ? '\r' : step.key })
+          w.webContents.sendInputEvent({ type: 'keyUp', keyCode: step.key, modifiers: mods })
+        }
+        if (step.print) console.log('[print]', s.name, await w.webContents.executeJavaScript(HELPERS + step.print))
       } catch (e) {
         console.log('[passo]', s.name, e.message)
       }
       await wait(step.wait ?? 700)
     }
-    await wait(1200)
+    await wait(s.after ?? 1200)
     // Às vezes o offscreen entrega um quadro ainda vazio: tenta de novo
     let png = (await w.capturePage()).toPNG()
     for (let i = 0; i < 4 && png.length < 20_000; i++) {

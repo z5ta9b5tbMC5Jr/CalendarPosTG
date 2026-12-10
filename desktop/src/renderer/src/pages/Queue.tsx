@@ -5,10 +5,14 @@
 
 import { isSameDay } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
-import { FilePen, Inbox, ListChecks, PenSquare, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { CheckSquare, FilePen, Inbox, ListChecks, PenSquare, Search, Star, X } from 'lucide-react'
+import clsx from 'clsx'
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Post, PostStatus } from '@shared/types'
+import { BulkBar } from '@/components/posts/BulkBar'
 import { DraftCard } from '@/components/posts/DraftCard'
+import { SelectCheck } from '@/components/posts/SelectCheck'
+import { TemplateCard } from '@/components/templates/TemplateCard'
 import { PostCard } from '@/components/posts/PostCard'
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
@@ -18,11 +22,12 @@ import { snippet } from '@/lib/markup'
 import { useApp } from '@/store/app'
 import { useChats } from '@/store/chats'
 import { useDrafts } from '@/store/drafts'
+import { useTemplates } from '@/store/templates'
 import { sortBySendAt, usePosts } from '@/store/posts'
 
-type Tab = 'upcoming' | 'drafts' | 'published' | 'problems' | 'closed' | 'all'
+type Tab = 'upcoming' | 'drafts' | 'templates' | 'published' | 'problems' | 'closed' | 'all'
 
-const TAB_STATUSES: Record<Exclude<Tab, 'drafts'>, PostStatus[] | null> = {
+const TAB_STATUSES: Record<Exclude<Tab, 'drafts' | 'templates'>, PostStatus[] | null> = {
   upcoming: ['scheduled', 'sending'],
   published: ['sent', 'partial'],
   problems: ['failed', 'partial', 'missed'],
@@ -49,6 +54,7 @@ export function QueuePage() {
   const drafts = useDrafts((s) => s.list)
   const loadDrafts = useDrafts((s) => s.load)
   const chats = useChats((s) => s.list)
+  const templates = useTemplates((s) => s.list)
   const [tab, setTab] = useState<Tab>(initialTab ?? 'upcoming')
 
   useEffect(() => {
@@ -79,13 +85,13 @@ export function QueuePage() {
 
   const all = useMemo(() => Object.values(byId), [byId])
   const counts = useMemo(() => {
-    const c = { drafts: drafts.length } as Record<Tab, number>
+    const c = { drafts: drafts.length, templates: templates.length } as Record<Tab, number>
     for (const t of Object.keys(TAB_STATUSES) as (keyof typeof TAB_STATUSES)[]) {
       const st = TAB_STATUSES[t]
       c[t] = st ? all.filter((p) => st.includes(p.status)).length : all.length
     }
     return c
-  }, [all, drafts.length])
+  }, [all, drafts.length, templates.length])
 
   const draftList = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -98,8 +104,14 @@ export function QueuePage() {
     )
   }, [drafts, q, chats])
 
+  const templateList = useMemo(() => {
+    const term = q.trim().toLowerCase()
+    if (!term) return templates
+    return templates.filter((t) => t.name.toLowerCase().includes(term) || snippet(t.source, 100_000).toLowerCase().includes(term))
+  }, [templates, q])
+
   const list = useMemo(() => {
-    if (tab === 'drafts') return []
+    if (tab === 'drafts' || tab === 'templates') return []
     const st = TAB_STATUSES[tab]
     const term = q.trim().toLowerCase()
     const filtered = all.filter(
@@ -116,8 +128,77 @@ export function QueuePage() {
 
   const groups = useMemo(() => groupByDay(list), [list])
 
+  // ------------------------------------------------------------ seleção em lote
+  const [selecting, setSelecting] = useState(false)
+  const [sel, setSel] = useState<Set<number>>(new Set())
+  const anchor = useRef<number | null>(null)
+  const visibleIds = useMemo(
+    () => (tab === 'drafts' ? draftList.map((d) => d.id) : tab === 'templates' ? [] : list.map((p) => p.id)),
+    [tab, draftList, list]
+  )
+  const selectedIds = visibleIds.filter((id) => sel.has(id))
+
+  useEffect(() => {
+    setSel(new Set())
+    anchor.current = null
+  }, [tab])
+
+  const exitSelecting = useCallback(() => {
+    setSelecting(false)
+    setSel(new Set())
+    anchor.current = null
+  }, [])
+
+  /** Clique marca/desmarca; Shift+clique marca o intervalo desde o último clicado */
+  const toggle = (id: number, e?: MouseEvent): void => {
+    const from = e?.shiftKey ? anchor.current : null // lido antes: o setState roda depois
+    anchor.current = id
+    setSel((prev) => {
+      const next = new Set(prev)
+      if (from !== null) {
+        const a = visibleIds.indexOf(from)
+        const b = visibleIds.indexOf(id)
+        if (a >= 0 && b >= 0) {
+          const on = !prev.has(id)
+          for (const x of visibleIds.slice(Math.min(a, b), Math.max(a, b) + 1)) {
+            if (on) next.add(x)
+            else next.delete(x)
+          }
+          return next
+        }
+      }
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  const toggleMany = (ids: number[]): void =>
+    setSel((prev) => {
+      const next = new Set(prev)
+      const all = ids.every((x) => next.has(x))
+      for (const x of ids) {
+        if (all) next.delete(x)
+        else next.add(x)
+      }
+      return next
+    })
+
+  useEffect(() => {
+    if (!selecting) return
+    const onKey = (e: KeyboardEvent): void => {
+      const typing = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+      if (e.key === 'Escape' && !document.querySelector('.modal-backdrop, .modal')) exitSelecting()
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing) {
+        e.preventDefault()
+        setSel(new Set(visibleIds))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selecting, visibleIds, exitSelecting])
+
   return (
-    <div className="page">
+    <div className={clsx('page', selectedIds.length > 0 && 'has-bulk')}>
       <PageHeader
         icon={<ListChecks size={22} />}
         title="Postagens"
@@ -137,6 +218,7 @@ export function QueuePage() {
           options={[
             { value: 'upcoming', label: 'Na fila', count: counts.upcoming },
             { value: 'drafts', label: 'Rascunhos', count: counts.drafts },
+            { value: 'templates', label: 'Modelos', icon: <Star size={13} />, count: counts.templates },
             { value: 'published', label: 'Publicados', count: counts.published },
             { value: 'problems', label: 'Atenção', count: counts.problems },
             { value: 'closed', label: 'Encerrados', count: counts.closed },
@@ -144,9 +226,18 @@ export function QueuePage() {
           ]}
         />
         <div className="grow" />
+        <Button
+          variant={selecting ? 'soft' : 'ghost'}
+          icon={<CheckSquare size={15} />}
+          disabled={!selecting && visibleIds.length === 0}
+          onClick={() => (selecting ? exitSelecting() : setSelecting(true))}
+          title="Selecionar vários (Ctrl+A marca todos, Shift+clique marca um intervalo)"
+        >
+          {selecting ? 'Concluir seleção' : 'Selecionar'}
+        </Button>
         <div className="search">
           <Search size={15} />
-          <input placeholder={tab === 'drafts' ? 'Buscar nos rascunhos' : 'Buscar texto, canal ou #id'} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder={tab === 'drafts' ? 'Buscar nos rascunhos' : tab === 'templates' ? 'Buscar nos modelos' : 'Buscar texto, canal ou #id'} value={q} onChange={(e) => setQ(e.target.value)} />
           {q && (
             <button onClick={() => setQ('')} aria-label="Limpar busca">
               <X size={14} />
@@ -155,7 +246,30 @@ export function QueuePage() {
         </div>
       </div>
 
-      {tab === 'drafts' ? (
+      {tab === 'templates' ? (
+        templateList.length === 0 ? (
+          <EmptyState
+            icon={<Star size={26} />}
+            title={q ? 'Nenhum modelo encontrado' : 'Nenhum modelo ainda'}
+            description={
+              q
+                ? 'Tente outro termo de busca.'
+                : 'Salve anúncios e posts que você repete (texto + imagens) como modelo: no menu “⋯” de qualquer post ou rascunho, ou pelo botão “Salvar como modelo” no compositor.'
+            }
+          />
+        ) : (
+          <div className="post-list">
+            <p className="draft-list__hint">
+              <Star size={14} /> Clique em “Usar modelo” para abrir um post novo já preenchido. O modelo nunca é alterado ao publicar.
+            </p>
+            <AnimatePresence initial={false}>
+              {templateList.map((t) => (
+                <TemplateCard key={t.id} template={t} />
+              ))}
+            </AnimatePresence>
+          </div>
+        )
+      ) : tab === 'drafts' ? (
         draftList.length === 0 ? (
           <EmptyState
             icon={<FilePen size={26} />}
@@ -181,7 +295,7 @@ export function QueuePage() {
             </p>
             <AnimatePresence initial={false}>
               {draftList.map((d) => (
-                <DraftCard key={d.id} draft={d} />
+                <DraftCard key={d.id} draft={d} selecting={selecting} selected={sel.has(d.id)} onSelect={(e) => toggle(d.id, e)} />
               ))}
             </AnimatePresence>
           </div>
@@ -205,6 +319,14 @@ export function QueuePage() {
             {groups.map((g) => (
               <motion.section key={g.day.toDateString()} layout className="day-group" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <h4 className="day-group__title">
+                  {selecting && (
+                    <SelectCheck
+                      label="Selecionar o dia"
+                      checked={g.items.every((p) => sel.has(p.id))}
+                      partial={g.items.some((p) => sel.has(p.id)) && !g.items.every((p) => sel.has(p.id))}
+                      onClick={() => toggleMany(g.items.map((p) => p.id))}
+                    />
+                  )}
                   <span>{fmt(g.day, "EEEE, d 'de' MMMM")}</span>
                   <span className="day-group__count">{g.items.length}</span>
                 </h4>
@@ -212,7 +334,13 @@ export function QueuePage() {
                   <AnimatePresence initial={false}>
                     {g.items.map((p) => (
                       <div key={p.id} id={`post-${p.id}`}>
-                        <PostCard post={p} highlight={highlight === p.id} />
+                        <PostCard
+                          post={p}
+                          highlight={highlight === p.id}
+                          selecting={selecting}
+                          selected={sel.has(p.id)}
+                          onSelect={(e) => toggle(p.id, e)}
+                        />
                       </div>
                     ))}
                   </AnimatePresence>
@@ -222,6 +350,21 @@ export function QueuePage() {
           </AnimatePresence>
         </div>
       )}
+
+      <BulkBar
+        posts={tab === 'drafts' ? [] : list.filter((p) => sel.has(p.id))}
+        drafts={tab === 'drafts' ? draftList.filter((d) => sel.has(d.id)) : []}
+        total={visibleIds.length}
+        onSelectAll={() => setSel(new Set(visibleIds))}
+        onClear={() => setSel(new Set())}
+        onDone={(ids) =>
+          setSel((prev) => {
+            const next = new Set(prev)
+            for (const id of ids) next.delete(id)
+            return next
+          })
+        }
+      />
     </div>
   )
 }

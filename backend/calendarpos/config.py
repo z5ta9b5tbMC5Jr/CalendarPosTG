@@ -19,6 +19,7 @@ MAX_MEDIA_PER_POST = 10
 MAX_TARGETS_PER_POST = 50
 MAX_DRAFTS = 500
 MAX_FOLDERS = 100
+MAX_TEMPLATES = 300
 MAX_CHATS_PER_FOLDER = 1000
 FOLDER_COLORS = ("violet", "blue", "cyan", "emerald", "amber", "orange", "rose", "pink", "slate")
 
@@ -68,9 +69,14 @@ class Paths:
         return self.root / "cache" / "avatars"
 
     @property
+    def emoji(self) -> Path:
+        """Cache dos emojis Premium baixados (pode ser apagado à vontade)."""
+        return self.root / "cache" / "emoji"
+
+    @property
     def logs(self) -> Path:
         return self.root / "logs"
 
     def ensure(self) -> None:
-        for p in (self.root, self.media, self.avatars, self.logs):
+        for p in (self.root, self.media, self.avatars, self.emoji, self.logs):
             p.mkdir(parents=True, exist_ok=True)

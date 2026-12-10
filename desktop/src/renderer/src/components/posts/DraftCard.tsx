@@ -4,8 +4,10 @@
  */
 
 import { motion } from 'motion/react'
-import { CalendarClock, Copy, FilePen, MoreHorizontal, PenLine, Pin, Timer, Trash2, VolumeX } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { CalendarClock, Copy, FilePen, MoreHorizontal, PenLine, Pin, Star, Timer, Trash2, VolumeX } from 'lucide-react'
+import clsx from 'clsx'
+import { type MouseEvent, useRef, useState } from 'react'
+import { SelectCheck } from './SelectCheck'
 import type { Draft } from '@shared/types'
 import { AvatarStack } from '@/components/ui/Avatar'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -19,10 +21,21 @@ import { useApp } from '@/store/app'
 import { useChats } from '@/store/chats'
 import { confirm } from '@/store/confirm'
 import { useDrafts } from '@/store/drafts'
+import { suggestName, useTemplates } from '@/store/templates'
 import { toast } from '@/store/toasts'
 import { MediaThumb } from './MediaThumb'
 
-export function DraftCard({ draft }: { draft: Draft }) {
+export function DraftCard({
+  draft,
+  selecting,
+  selected,
+  onSelect
+}: {
+  draft: Draft
+  selecting?: boolean
+  selected?: boolean
+  onSelect?: (e: MouseEvent) => void
+}) {
   const navigate = useApp((s) => s.navigate)
   const chats = useChats((s) => s.list)
   const remove = useDrafts((s) => s.remove)
@@ -65,10 +78,12 @@ export function DraftCard({ draft }: { draft: Draft }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-      className="post-card post-card--draft"
-      onDoubleClick={open}
+      className={clsx('post-card post-card--draft', selecting && 'is-selecting', selected && 'is-selected')}
+      onDoubleClick={() => !selecting && open()}
+      onClick={(e) => selecting && !(e.target as HTMLElement).closest('button, a, input, select') && onSelect?.(e)}
     >
       <span className="post-card__stripe" />
+      {selecting && <SelectCheck checked={!!selected} onClick={(e) => onSelect?.(e)} />}
       {draft.media.length > 0 && (
         <div className="post-card__media">
           <MediaThumb id={draft.media[0].id} />
@@ -105,6 +120,21 @@ export function DraftCard({ draft }: { draft: Draft }) {
                     () => toast.success('Texto copiado'),
                     () => toast.error('Não foi possível copiar')
                   )
+              },
+              {
+                label: 'Salvar como modelo',
+                icon: <Star size={15} />,
+                disabled: !draft.source.trim() && !draft.media.length,
+                onSelect: () =>
+                  useTemplates.getState().ask({
+                    suggestedName: suggestName(draft.source),
+                    source: draft.source,
+                    options: draft.options,
+                    note: draft.note,
+                    targets: draft.targets,
+                    topics: draft.schedule.topics ?? [],
+                    mediaIds: draft.media.map((m) => m.id)
+                  })
               },
               'separator',
               { label: 'Apagar rascunho', icon: <Trash2 size={15} />, danger: true, onSelect: () => void askRemove() }

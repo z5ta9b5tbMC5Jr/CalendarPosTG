@@ -94,6 +94,11 @@ class _Parser(HTMLParser):
             entity = tl.MessageEntityPre(offset=offset, length=0, language="")
         elif tag == "blockquote":
             entity = tl.MessageEntityBlockquote(offset=offset, length=0, collapsed="expandable" in a or None)
+        elif tag == "tg-emoji":
+            # Emoji Premium: o texto interno é o emoji comum usado como reserva
+            eid = a.get("emoji-id", "").strip()
+            if eid.isdigit() and len(eid) <= 20 and 0 < int(eid) < 2**63:
+                entity = tl.MessageEntityCustomEmoji(offset=offset, length=0, document_id=int(eid))
         elif tag == "a":
             href = a.get("href", "").strip()
             if is_safe_url(href):

@@ -11,7 +11,7 @@
  */
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC, type BackendEvent, type BackendEvents, type RpcMethod, type RpcParams, type RpcResult } from '@shared/rpc'
-import type { AppInfo, BackendState, ImportResult, RpcErrorShape, UpdateStatus } from '@shared/types'
+import type { AppInfo, BackendState, ClipboardTelegram, ImportResult, RpcErrorShape, UpdateStatus } from '@shared/types'
 
 /** Resultados viajam embrulhados: Errors perdem campos ao cruzar o contextBridge. */
 export type RpcResponse<T> = { ok: true; result: T } | { ok: false; error: RpcErrorShape }
@@ -51,6 +51,21 @@ const api = {
     importFiles(files: File[]): Promise<RpcResponse<ImportResult>> {
       const paths = files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)
       return ipcRenderer.invoke(IPC.importPaths, paths)
+    },
+    /** Arquivos colados com caminho no disco (ex.: copiados no Explorador) */
+    pathsOf(files: File[]): string[] {
+      return files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)
+    },
+    /** Imagem copiada (sem arquivo, ex.: "Copiar imagem" no Telegram) */
+    pasteImage(): Promise<RpcResponse<ImportResult>> {
+      return ipcRenderer.invoke(IPC.pasteImage)
+    }
+  },
+
+  clipboard: {
+    /** Texto e formatação copiados do Telegram Desktop, se houver */
+    telegram(): Promise<ClipboardTelegram | null> {
+      return ipcRenderer.invoke(IPC.clipboardTelegram)
     }
   },
 

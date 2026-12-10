@@ -7,7 +7,7 @@ Desenvolvido por: Bypass-dev
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..config import (
@@ -40,7 +40,7 @@ from ..storage.repositories import (
     TargetSpec,
 )
 from ..telegram.formatting import parse_html, utf16_length
-from ..timeutil import to_iso, utcnow
+from ..timeutil import parse_iso, to_iso, utcnow
 from .activity import ActivityService
 
 ALL_STATUSES = (
@@ -101,7 +101,8 @@ class PostService:
         media_ids = v.media_id_list(p, "mediaIds", max_len=MAX_MEDIA_PER_POST)
         for mid in media_ids:
             row = self.media_repo.get(mid)
-            if row is None or (row["post_id"] is not None and row["post_id"] != post_id):
+            owned_elsewhere = row is not None and row["post_id"] is not None and row["post_id"] != post_id
+            if row is None or row["template_id"] is not None or owned_elsewhere:
                 raise invalid("Uma das imagens não está mais disponível.", "mediaIds")
 
         text, _ = parse_html(html)
@@ -274,6 +275,40 @@ class PostService:
         self.activity.log("info", "edited", f"Exclusão do post #{post_id} agendada.", post_id)
         self.wake()
         return self._changed(post_id)
+
+    def reschedule(self, post_id: int, new_send: datetime) -> dict[str, Any]:
+        """Muda o horário do post mantendo a distância entre destinos e o intervalo até a exclusão.
+
+        Posts perdidos ou cancelados voltam para a fila.
+        """
+        row = self._get_row(post_id)
+        if row["status"] not in (POST_SCHEDULED, "missed", POST_CANCELLED):
+            raise RpcError("invalid_state", "Só posts na fila, perdidos ou cancelados podem ser reagendados.")
+        revive = row["status"] != POST_SCHEDULED
+        movable = [
+            t for t in self.posts.target_rows(post_id)
+            if t["status"] == T_PENDING or (revive and t["status"] in ("cancelled", T_MISSED))
+        ]
+        if not movable:
+            raise RpcError("invalid_state", "Não há envios pendentes para reagendar.")
+        first = min(parse_iso(t["send_at"] or row["send_at"]) for t in movable)
+        delta = new_send - first
+        changes: list[tuple[int, str, str | None]] = []
+        for t in movable:
+            send = parse_iso(t["send_at"] or row["send_at"]) + delta
+            delete = parse_iso(t["delete_at"]) + delta if t["delete_at"] else None
+            self._check_times(send, delete, t["chat_title"] if len(movable) > 1 else None)
+            changes.append((t["id"], to_iso(send) or "", to_iso(delete)))
+        self.posts.reschedule_targets(post_id, changes)
+        self.activity.log("info", "edited", f"Post #{post_id} reagendado.", post_id)
+        self.wake()
+        return self._changed(post_id)
+
+    def deletion_after(self, post_id: int, hours: int) -> dict[str, Any]:
+        """Exclusão X horas depois do último envio pendente (ou daqui a X horas, se já publicado)."""
+        pending = [t["send_at"] for t in self.posts.target_rows(post_id) if t["status"] == T_PENDING and t["send_at"]]
+        base = max((parse_iso(s) for s in pending), default=utcnow())
+        return self.set_deletion(post_id, {"deleteAt": to_iso(base + timedelta(hours=hours))})
 
     def send_now(self, post_id: int) -> dict[str, Any]:
         row = self._get_row(post_id)

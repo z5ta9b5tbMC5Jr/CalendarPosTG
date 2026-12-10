@@ -7,6 +7,7 @@ import clsx from 'clsx'
 import {
   Bold,
   Code,
+  Crown,
   EyeOff,
   HelpCircle,
   Italic,
@@ -22,8 +23,10 @@ import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { Kbd } from '@/components/ui/Misc'
 import { Popover } from '@/components/ui/Popover'
-import { isSafeUrl, telegramLength } from '@/lib/markup'
+import { countCustomEmoji, isSafeUrl, telegramLength } from '@/lib/markup'
+import { useApp } from '@/store/app'
 import { EmojiPicker } from './EmojiPicker'
+import { SourceInput, type SourceInputHandle } from './SourceInput'
 
 type Wrap = { kind: 'wrap'; marker: string } | { kind: 'block' } | { kind: 'quote' }
 
@@ -46,29 +49,25 @@ const TOOLS: Tool[] = [
   { id: 'quote', label: 'Citação', shortcut: 'Ctrl+Shift+.', icon: <Quote size={16} />, action: { kind: 'quote' } }
 ]
 
-/** Insere texto preservando o histórico de desfazer (Ctrl+Z) do textarea. */
-function insertText(ta: HTMLTextAreaElement, start: number, end: number, text: string): void {
-  ta.focus()
-  ta.setSelectionRange(start, end)
-  // execCommand mantém o undo nativo; fallback para setRangeText
-  if (!document.execCommand('insertText', false, text)) {
-    ta.setRangeText(text, start, end, 'end')
-    ta.dispatchEvent(new Event('input', { bubbles: true }))
-  }
+/** Troca um trecho do texto (entra no desfazer do editor). */
+function insertText(el: SourceInputHandle, start: number, end: number, text: string): void {
+  el.replace(start, end, text)
 }
 
 export function Editor({
   value,
   onChange,
   limit,
-  placeholder
+  placeholder,
+  onPasteImages
 }: {
   value: string
   onChange: (v: string) => void
   limit: number
   placeholder?: string
+  onPasteImages?: (files: File[] | null) => void
 }) {
-  const ta = useRef<HTMLTextAreaElement>(null)
+  const ta = useRef<SourceInputHandle>(null)
   const emojiBtn = useRef<HTMLButtonElement>(null)
   const linkBtn = useRef<HTMLButtonElement>(null)
   const helpBtn = useRef<HTMLButtonElement>(null)
@@ -83,6 +82,8 @@ export function Editor({
   })
 
   const length = telegramLength(value)
+  const customCount = countCustomEmoji(value)
+  const premium = useApp((st) => !!st.telegram?.user?.premium)
   const pct = Math.min(1, length / limit)
   const over = length > limit
 
@@ -158,7 +159,7 @@ export function Editor({
     insertText(el, el.selectionStart, el.selectionEnd, emoji)
   }
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (!(e.ctrlKey || e.metaKey)) return
     const k = e.key.toLowerCase()
     const map: Record<string, Wrap | 'link'> = e.shiftKey
@@ -217,20 +218,18 @@ export function Editor({
         </button>
       </div>
 
-      <textarea
-        ref={ta}
-        className="editor__input"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        spellCheck
-      />
+      <SourceInput ref={ta} value={value} onChange={onChange} onKeyDown={onKeyDown} onPasteImages={onPasteImages} placeholder={placeholder} />
 
       <div className="editor__footer">
-        <span className="subtle">
-          Dica: selecione um trecho e use <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd>, <Kbd>I</Kbd>, <Kbd>U</Kbd>…
-        </span>
+        {customCount > 0 && !premium ? (
+          <span className="editor__warn" title="Sem Premium o Telegram mostra o emoji comum no lugar">
+            <Crown size={13} /> {customCount} emoji(s) Premium: sua conta não é Premium, eles sairão como emoji comum.
+          </span>
+        ) : (
+          <span className="subtle">
+            Dica: selecione um trecho e use <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd>, <Kbd>I</Kbd>, <Kbd>U</Kbd>…
+          </span>
+        )}
         <div className="grow" />
         <span className={clsx('counter', over && 'is-over', pct > 0.9 && !over && 'is-near')}>
           <svg width="18" height="18" viewBox="0 0 20 20">

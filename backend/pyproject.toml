@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "calendarpos-backend"
-version = "0.2.0"
+version = "0.3.0"
 description = "Backend local do CalendarPosTG: agendamento de postagens no Telegram via MTProto (Telethon). Desenvolvido por: Bypass-dev."
 authors = [{ name = "Bypass-dev" }]
 readme = "../README.md"

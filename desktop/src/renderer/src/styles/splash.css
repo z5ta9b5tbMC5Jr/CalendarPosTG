@@ -1,0 +1,71 @@
+/* Abertura cinematográfica — Desenvolvido por: Bypass-dev */
+.cine { position: relative; overflow: hidden; background: #06050c; isolation: isolate; }
+.cine__stage { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+
+/* Aurora: manchas de luz que respiram devagar */
+.cine__aurora { position: absolute; inset: -20%; z-index: 0; filter: blur(70px) saturate(1.2); opacity: 0; animation: cine-in 1.6s ease-out 0.1s forwards; }
+.cine__aurora span { position: absolute; border-radius: 50%; mix-blend-mode: screen; }
+.cine__aurora span:nth-child(1) { width: 46%; height: 46%; left: 22%; top: 18%; background: radial-gradient(circle, rgba(var(--accent-rgb), 0.55), transparent 70%); animation: cine-drift-a 14s ease-in-out infinite alternate; }
+.cine__aurora span:nth-child(2) { width: 40%; height: 40%; left: 44%; top: 40%; background: radial-gradient(circle, rgba(236, 72, 153, 0.32), transparent 70%); animation: cine-drift-b 17s ease-in-out infinite alternate; }
+.cine__aurora span:nth-child(3) { width: 38%; height: 38%; left: 14%; top: 46%; background: radial-gradient(circle, rgba(56, 189, 248, 0.26), transparent 70%); animation: cine-drift-c 20s ease-in-out infinite alternate; }
+@keyframes cine-drift-a { to { transform: translate(8%, 6%) scale(1.15); } }
+@keyframes cine-drift-b { to { transform: translate(-10%, -6%) scale(1.2); } }
+@keyframes cine-drift-c { to { transform: translate(9%, -8%) scale(0.9); } }
+@keyframes cine-in { to { opacity: 1; } }
+
+/* Estrelas em duas camadas (parallax lento) */
+.cine__stars { position: absolute; inset: -50%; z-index: 1; opacity: 0; animation: cine-in 2.4s ease-out 0.3s forwards, cine-stars 90s linear infinite; background-image:
+  radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.75), transparent 60%),
+  radial-gradient(1px 1px at 72% 34%, rgba(255, 255, 255, 0.6), transparent 60%),
+  radial-gradient(1.4px 1.4px at 38% 76%, rgba(255, 255, 255, 0.8), transparent 60%),
+  radial-gradient(1px 1px at 86% 82%, rgba(255, 255, 255, 0.5), transparent 60%),
+  radial-gradient(1.2px 1.2px at 54% 8%, rgba(200, 190, 255, 0.75), transparent 60%),
+  radial-gradient(1px 1px at 24% 56%, rgba(255, 255, 255, 0.45), transparent 60%);
+  background-size: 340px 340px; }
+.cine__stars--far { background-size: 190px 190px; opacity: 0; animation: cine-in-half 2.8s ease-out 0.5s forwards, cine-stars 160s linear infinite reverse; }
+@keyframes cine-in-half { to { opacity: 0.45; } }
+@keyframes cine-stars { to { transform: translate(-170px, -60px); } }
+
+/* Feixe de luz atravessando a tela no começo */
+.cine__flare { position: absolute; z-index: 4; left: -60%; top: 50%; width: 60%; height: 2px; margin-top: -44px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.0) 10%, rgba(220, 210, 255, 0.95) 50%, rgba(255, 255, 255, 0) 90%, transparent); box-shadow: 0 0 18px 4px rgba(var(--accent-rgb), 0.55), 0 0 60px 12px rgba(var(--accent-rgb), 0.25); filter: blur(0.4px); opacity: 0; animation: cine-flare 1.15s cubic-bezier(0.6, 0, 0.2, 1) 0.15s forwards; }
+@keyframes cine-flare { 0% { transform: translateX(0) scaleX(0.4); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateX(270%) scaleX(1.4); opacity: 0; } }
+
+/* Granulado de filme + vinheta */
+.cine__grain { position: absolute; inset: -100%; z-index: 5; pointer-events: none; opacity: 0.07; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); animation: cine-grain 0.9s steps(6) infinite; }
+@keyframes cine-grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-4%, 3%); } 40% { transform: translate(3%, -5%); } 60% { transform: translate(-6%, -2%); } 80% { transform: translate(5%, 4%); } 100% { transform: translate(0, 0); } }
+.cine__vignette { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.75) 100%); }
+
+/* Ícone */
+.cine-mark { position: relative; width: 118px; height: 118px; display: grid; place-items: center; }
+.cine-mark__svg { position: relative; z-index: 2; width: 196px; height: 196px; margin: -39px; overflow: visible; filter: drop-shadow(0 14px 34px rgba(var(--accent-rgb), 0.45)); }
+.cine-mark__glow { position: absolute; inset: -38px; z-index: 0; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), 0.55), rgba(var(--accent-rgb), 0.12) 45%, transparent 70%); filter: blur(10px); }
+.cine-mark__shock { position: absolute; inset: 6px; z-index: 1; border-radius: 34px; border: 1.5px solid rgba(220, 210, 255, 0.85); box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.6), inset 0 0 18px rgba(var(--accent-rgb), 0.35); }
+.cine-mark__shock--late { border-color: rgba(var(--accent-rgb), 0.6); }
+.cine-mark__orbit { position: absolute; inset: -26px; z-index: 1; animation: spin 7s linear infinite; }
+.cine-mark__orbit span { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px rgba(var(--accent-rgb), 0.9); }
+.cine-mark__orbit span:nth-child(1) { top: 0; left: 50%; }
+.cine-mark__orbit span:nth-child(2) { bottom: 14%; right: 2%; width: 3px; height: 3px; opacity: 0.7; }
+.cine-mark__orbit span:nth-child(3) { bottom: 20%; left: 0; width: 4px; height: 4px; opacity: 0.85; }
+
+/* Nome */
+.cine__word { display: flex; margin: 6px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.035em; color: #f4f2ff; text-shadow: 0 0 28px rgba(var(--accent-rgb), 0.35); }
+.cine__word span, .cine__word b { display: inline-block; }
+.cine__word b { margin-left: 1px; background: linear-gradient(120deg, var(--accent), var(--accent-2) 60%, #f0abfc); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+
+/* Status + linha de progresso */
+.cine__status { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.cine__text { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; background: linear-gradient(90deg, rgba(200, 195, 230, 0.55) 0%, #fff 50%, rgba(200, 195, 230, 0.55) 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: cine-shine 2.4s linear infinite; }
+.cine__text svg { color: #c8c3e6; }
+@keyframes cine-shine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.cine__progress { position: relative; width: 180px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
+.cine__progress span { position: absolute; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent) 60%, #fff); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.9); animation: cine-progress 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes cine-progress { from { left: -40%; } to { left: 102%; } }
+
+.cine .splash__credit { z-index: 7; color: rgba(220, 215, 245, 0.45); }
+.cine .splash__error { position: relative; z-index: 3; }
+
+/* Reduzir movimento: sem efeitos em loop */
+.cine.is-still .cine__aurora, .cine.is-still .cine__stars { animation: none; opacity: 1; }
+.cine.is-still .cine__stars--far { opacity: 0.45; }
+.cine.is-still .cine__grain, .cine.is-still .cine__progress span, .cine.is-still .cine__text { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cine__grain { display: none; } }

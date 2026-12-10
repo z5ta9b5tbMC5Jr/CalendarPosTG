@@ -194,9 +194,18 @@ class MediaRepo:
         for pos, mid in enumerate(media_ids):
             self.db.execute("UPDATE media SET draft_id = ?, position = ? WHERE id = ?", (draft_id, pos, mid))
 
+    def for_template(self, template_id: int) -> list[sqlite3.Row]:
+        return self.db.all("SELECT * FROM media WHERE template_id = ? ORDER BY position", (template_id,))
+
+    def attach_template(self, template_id: int, media_ids: list[str]) -> None:
+        for pos, mid in enumerate(media_ids):
+            self.db.execute("UPDATE media SET template_id = ?, position = ? WHERE id = ?", (template_id, pos, mid))
+
     def orphans_older_than(self, iso: str) -> list[sqlite3.Row]:
         return self.db.all(
-            "SELECT * FROM media WHERE post_id IS NULL AND draft_id IS NULL AND created_at < ?", (iso,)
+            "SELECT * FROM media WHERE post_id IS NULL AND draft_id IS NULL AND template_id IS NULL"
+            " AND created_at < ?",
+            (iso,),
         )
 
     def delete(self, media_id: str) -> None:
@@ -272,6 +281,90 @@ class DraftsRepo:
                 self.media.delete(m["id"])
             self.db.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
         return loose
+
+
+class TemplatesRepo:
+    """Modelos de post: conteúdo pronto para reutilizar. Nunca vistos pelo agendador."""
+
+    def __init__(self, db: Database, media: MediaRepo) -> None:
+        self.db = db
+        self.media = media
+
+    def to_dict(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "source": row["source"],
+            "options": json.loads(row["options"] or "{}"),
+            "note": row["note"],
+            "targets": json.loads(row["targets"] or "[]"),
+            "topics": json.loads(row["topics"] or "[]"),
+            "media": [MediaRepo.to_dict(m) for m in self.media.for_template(row["id"])],
+            "useCount": row["use_count"],
+            "lastUsedAt": row["last_used_at"],
+            "createdAt": row["created_at"],
+            "updatedAt": row["updated_at"],
+        }
+
+    def get_row(self, template_id: int) -> sqlite3.Row | None:
+        return self.db.one("SELECT * FROM templates WHERE id = ?", (template_id,))
+
+    def get(self, template_id: int) -> dict[str, Any] | None:
+        row = self.get_row(template_id)
+        return self.to_dict(row) if row else None
+
+    def list(self) -> list[dict[str, Any]]:
+        rows = self.db.all("SELECT * FROM templates ORDER BY COALESCE(last_used_at, created_at) DESC, id DESC")
+        return [self.to_dict(r) for r in rows]
+
+    def count(self) -> int:
+        return int(self.db.one("SELECT COUNT(*) AS n FROM templates")["n"])  # type: ignore[index]
+
+    def save(self, template_id: int | None, data: dict[str, Any], media_ids: list[str] | None) -> tuple[int, list]:
+        """Grava o modelo. Com media_ids, troca as imagens e devolve as antigas (para apagar os arquivos)."""
+        now = now_iso()
+        values = (
+            data["name"], data["source"], json.dumps(data["options"]), data["note"],
+            json.dumps(data["targets"]), json.dumps(data["topics"]),
+        )
+        old: list = []
+        with self.db.transaction():
+            if template_id is None:
+                cur = self.db.execute(
+                    "INSERT INTO templates(name, source, options, note, targets, topics, created_at, updated_at)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (*values, now, now),
+                )
+                template_id = int(cur.lastrowid or 0)
+            else:
+                self.db.execute(
+                    "UPDATE templates SET name=?, source=?, options=?, note=?, targets=?, topics=?, updated_at=?"
+                    " WHERE id=?",
+                    (*values, now, template_id),
+                )
+            if media_ids is not None:
+                old = [r for r in self.media.for_template(template_id) if r["id"] not in media_ids]
+                for row in old:
+                    self.db.execute("DELETE FROM media WHERE id = ?", (row["id"],))
+                self.media.attach_template(template_id, media_ids)
+        return template_id, old
+
+    def rename(self, template_id: int, name: str) -> None:
+        self.db.execute("UPDATE templates SET name=?, updated_at=? WHERE id=?", (name, now_iso(), template_id))
+
+    def mark_used(self, template_id: int) -> None:
+        self.db.execute(
+            "UPDATE templates SET use_count = use_count + 1, last_used_at = ? WHERE id = ?", (now_iso(), template_id)
+        )
+
+    def delete(self, template_id: int) -> list[sqlite3.Row]:
+        """Remove o modelo e devolve as imagens dele (para apagar os arquivos)."""
+        rows = self.media.for_template(template_id)
+        with self.db.transaction():
+            for row in rows:
+                self.db.execute("DELETE FROM media WHERE id = ?", (row["id"],))
+            self.db.execute("DELETE FROM templates WHERE id = ?", (template_id,))
+        return rows
 
 
 class FoldersRepo:
@@ -611,6 +704,17 @@ class PostsRepo:
             (delete_at, post_id, T_PENDING, *T_LIVE),
         )
         self.db.execute("UPDATE posts SET delete_at=?, updated_at=? WHERE id=?", (delete_at, now_iso(), post_id))
+        self.sync_schedule(post_id)
+
+    def reschedule_targets(self, post_id: int, changes: list[tuple[int, str, str | None]]) -> None:
+        """Novo envio/exclusão de destinos (que voltam a ficar pendentes) e post de volta à fila."""
+        with self.db.transaction():
+            for target_id, send_at, delete_at in changes:
+                self.db.execute(
+                    "UPDATE post_targets SET status=?, send_at=?, delete_at=?, error=NULL WHERE id=? AND post_id=?",
+                    (T_PENDING, send_at, delete_at, target_id, post_id),
+                )
+            self.db.execute("UPDATE posts SET status=?, updated_at=? WHERE id=?", (POST_SCHEDULED, now_iso(), post_id))
         self.sync_schedule(post_id)
 
     def set_target_delete_at(self, target_id: int, delete_at: str | None) -> None:

@@ -8,6 +8,7 @@
  *
  *   **negrito**   __itálico__   ++sublinhado++   ~~tachado~~   ||spoiler||
  *   `código`      ```bloco```   [texto](https://link)          > citação
+ *   ![🔥](tg://emoji?id=123)  emoji Premium (mesma sintaxe da API do Telegram)
  *   \* escapa um marcador
  *
  * A AST alimenta a prévia (renderizada como elementos React — nunca via
@@ -23,6 +24,7 @@ export type MarkNode =
   | { t: 'pre'; v: string; lang: string }
   | { t: 'link'; href: string; c: MarkNode[] }
   | { t: 'quote'; c: MarkNode[] }
+  | { t: 'emoji'; id: string; alt: string }
 
 type InlineTag = 'b' | 'i' | 'u' | 's' | 'spoiler'
 
@@ -34,6 +36,18 @@ const PAIRS: ReadonlyArray<[string, InlineTag]> = [
   ['||', 'spoiler']
 ]
 const ESCAPABLE = '*_+~|`[]()>\\'
+/** Emoji Premium: ![🔥](tg://emoji?id=5368324170671202286) */
+const CUSTOM_EMOJI_RE = /^!\[([^\]\n]{1,16})\]\(tg:\/\/emoji\?id=(\d{1,20})\)/
+
+/** Texto a inserir no editor para um emoji Premium */
+export function customEmojiMarkup(id: string, alt: string): string {
+  return `![${alt || '⭐'}](tg://emoji?id=${id})`
+}
+
+/** Quantos emojis Premium o texto usa */
+export function countCustomEmoji(src: string): number {
+  return (src.match(/!\[[^\]\n]{1,16}\]\(tg:\/\/emoji\?id=\d{1,20}\)/g) ?? []).length
+}
 
 export function isSafeUrl(url: string): boolean {
   if (url.length > 2048 || /[\s\0]/.test(url)) return false
@@ -75,6 +89,15 @@ export function parseInline(s: string, depth = 0): MarkNode[] {
         flush()
         out.push({ t: 'code', v: s.slice(i + 1, end) })
         i = end + 1
+        continue
+      }
+    }
+    if (ch === '!' && s[i + 1] === '[') {
+      const m = CUSTOM_EMOJI_RE.exec(s.slice(i))
+      if (m) {
+        flush()
+        out.push({ t: 'emoji', id: m[2], alt: m[1] })
+        i += m[0].length
         continue
       }
     }
@@ -174,6 +197,8 @@ export function toHtml(nodes: MarkNode[]): string {
           return `<a href="${escAttr(n.href)}">${toHtml(n.c)}</a>`
         case 'quote':
           return `<blockquote>${toHtml(n.c)}</blockquote>`
+        case 'emoji':
+          return `<tg-emoji emoji-id="${n.id}">${esc(n.alt)}</tg-emoji>`
         default:
           return `<${TAGS[n.t]}>${toHtml(n.c)}</${TAGS[n.t]}>`
       }
@@ -185,6 +210,7 @@ export function plainText(nodes: MarkNode[]): string {
   return nodes
     .map((n) => {
       if (n.t === 'text' || n.t === 'code' || n.t === 'pre') return n.v
+      if (n.t === 'emoji') return n.alt
       return plainText(n.c)
     })
     .join('')

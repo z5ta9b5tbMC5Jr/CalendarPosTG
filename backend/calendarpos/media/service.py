@@ -139,7 +139,7 @@ class MediaService:
 
     def discard_unattached(self, media_id: str) -> None:
         row = self.repo.get(media_id)
-        if row is not None and row["post_id"] is None and row["draft_id"] is None:
+        if row is not None and row["post_id"] is None and row["draft_id"] is None and row["template_id"] is None:
             self.repo.delete(media_id)
             self.remove_files([row])
 

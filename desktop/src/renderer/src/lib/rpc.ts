@@ -35,6 +35,11 @@ export async function importDroppedFiles(files: File[]): Promise<ImportResult> {
   return unwrap(await window.calendarpos.media.importFiles(files))
 }
 
+/** Imagem copiada (sem arquivo), lida pelo processo principal */
+export async function pasteClipboardImage(): Promise<ImportResult> {
+  return unwrap(await window.calendarpos.media.pasteImage())
+}
+
 export function errorMessage(err: unknown): string {
   if (err instanceof RpcError) return err.message
   if (err instanceof Error) return err.message

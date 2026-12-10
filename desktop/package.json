@@ -1,7 +1,7 @@
 {
   "name": "calendarpostg",
   "productName": "CalendarPosTG",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Agende postagens nos seus canais e grupos do Telegram usando sua própria conta. Desenvolvido por: Bypass-dev.",
   "main": "./out/main/index.js",
   "license": "MIT",
@@ -49,6 +49,7 @@
     "zustand": "^5.1.0"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "lottie-web": "5.13.0"
   }
 }

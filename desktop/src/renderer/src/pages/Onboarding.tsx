@@ -26,6 +26,7 @@ import { Field } from '@/components/ui/Field'
 import { errorMessage, rpc } from '@/lib/rpc'
 import { useApp } from '@/store/app'
 import { useChats } from '@/store/chats'
+import { accountName, useAccounts } from '@/store/accounts'
 import { toast } from '@/store/toasts'
 
 type Step = 'welcome' | 'api' | 'phone' | 'code' | 'password' | 'done'
@@ -355,6 +356,7 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
             )}
           </motion.div>
         </AnimatePresence>
+        {step !== 'done' && <OtherAccounts />}
       </motion.div>
 
       <p className="onboarding__foot subtle">
@@ -362,6 +364,39 @@ export function Onboarding({ onFinish }: { onFinish: () => void }) {
         <br />
         <b>{CREDITS}</b>
       </p>
+    </div>
+  )
+}
+
+/** Com várias contas: voltar para outra conta ou desistir da conta nova */
+function OtherAccounts() {
+  const { list, load, switchTo, remove } = useAccounts()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    void load().catch(() => undefined)
+  }, [load])
+  const current = list.find((a) => a.active)
+  const other = list.find((a) => !a.active && a.user)
+  if (!current || !other) return null
+  const act = async (fn: () => Promise<void>): Promise<void> => {
+    setBusy(true)
+    try {
+      await fn()
+    } catch (err) {
+      toast.error('Não foi possível trocar de conta', errorMessage(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="ob-accounts">
+      <button type="button" disabled={busy} onClick={() => void act(() => switchTo(other))}>
+        Voltar para {accountName(other)}
+      </button>
+      {!current.primary && !current.user && (
+        <button type="button" className="is-danger" disabled={busy} onClick={() => void act(() => remove(current.id))}>
+          Cancelar esta conta nova
+        </button>
+      )}
     </div>
   )
 }

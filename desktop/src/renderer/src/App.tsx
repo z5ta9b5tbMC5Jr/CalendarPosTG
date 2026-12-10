@@ -20,13 +20,17 @@ import { Dashboard } from '@/pages/Dashboard'
 import { Onboarding } from '@/pages/Onboarding'
 import { QueuePage } from '@/pages/Queue'
 import { SettingsPage } from '@/pages/SettingsPage'
-import { Splash } from '@/pages/Splash'
+import { Splash, SPLASH_MIN_MS } from '@/pages/Splash'
 import { useApp, type Page } from '@/store/app'
 import { useChats } from '@/store/chats'
 import { useFolders } from '@/store/folders'
 import { useDrafts } from '@/store/drafts'
 import { useUpdate } from '@/store/update'
 import { UpdatePrompt } from '@/components/settings/UpdatePrompt'
+import { SaveTemplateHost } from '@/components/templates/SaveTemplateHost'
+import { AccountSwitchOverlay } from '@/components/accounts/AccountSwitcher'
+import { useTemplates } from '@/store/templates'
+import { useCustomEmoji } from '@/store/customEmoji'
 import { usePosts } from '@/store/posts'
 
 const PAGES: Record<Page, () => ReactElement | null> = {
@@ -55,6 +59,7 @@ function Shell() {
     void useDrafts.getState().load().catch(() => undefined)
     void loadChats().catch(() => undefined)
     void useFolders.getState().load().catch(() => undefined)
+    void useTemplates.getState().load().catch(() => undefined)
   }, [loadPosts, loadChats])
 
   useEffect(() => {
@@ -71,6 +76,7 @@ function Shell() {
   return (
     <div className="shell">
       <UpdatePrompt />
+      <SaveTemplateHost />
       <Sidebar />
       <div className="shell__main">
         <TitleBar />
@@ -110,17 +116,36 @@ export function App() {
   const [onboarding, setOnboarding] = useState(false)
 
   const needsLogin = !!telegram && !telegram.authorized && telegram.state !== 'connecting'
+  // Trocou/saiu da conta: os pacotes de emoji Premium eram da conta anterior
+  const userId = telegram?.user?.id ?? null
+  useEffect(() => {
+    useCustomEmoji.getState().reset()
+  }, [userId])
   useEffect(() => {
     if (needsLogin) setOnboarding(true)
   }, [needsLogin])
 
-  const loading = backend !== 'ready' || !telegram || !settings || telegram.state === 'connecting' && !telegram.user
+  // A abertura roda inteira mesmo quando o serviço fica pronto antes
+  const [introDone, setIntroDone] = useState(false)
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const id = setTimeout(() => setIntroDone(true), reduced ? 0 : SPLASH_MIN_MS)
+    return () => clearTimeout(id)
+  }, [])
+  // Só no modo demonstração (?splash): mantém a abertura na tela para revisar a animação
+  const holdSplash = import.meta.env.DEV && new URLSearchParams(window.location.search).has('splash')
+  const loading = holdSplash || !introDone || backend !== 'ready' || !telegram || !settings || (telegram.state === 'connecting' && !telegram.user)
 
   return (
     <>
       <AnimatePresence mode="wait">
         {loading && !onboarding ? (
-          <motion.div key="splash" className="fill" exit={{ opacity: 0 }}>
+          <motion.div
+            key="splash"
+            className="fill"
+            exit={{ opacity: 0, scale: 1.12, filter: 'blur(14px)' }}
+            transition={{ duration: 0.55, ease: [0.7, 0, 0.84, 0] }}
+          >
             <Splash state={backend} />
           </motion.div>
         ) : onboarding || needsLogin ? (
@@ -128,12 +153,19 @@ export function App() {
             <Onboarding onFinish={() => setOnboarding(false)} />
           </motion.div>
         ) : (
-          <motion.div key="shell" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <motion.div
+            key="shell"
+            className="fill"
+            initial={{ opacity: 0, scale: 0.97, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none', transform: 'none' } }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          >
             <Shell />
           </motion.div>
         )}
       </AnimatePresence>
       <ConfirmHost />
+      <AccountSwitchOverlay />
       <Toaster />
     </>
   )

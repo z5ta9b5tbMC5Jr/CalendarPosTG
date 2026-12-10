@@ -163,6 +163,24 @@ MIGRATIONS: list[str] = [
     ALTER TABLE post_targets ADD COLUMN topic_id INTEGER;
     ALTER TABLE post_targets ADD COLUMN topic_title TEXT;
     """,
+    # v6 — modelos de post (copy + imagens prontas para reutilizar). Têm cópias próprias das imagens.
+    """
+    CREATE TABLE templates (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        name          TEXT NOT NULL,
+        source        TEXT NOT NULL DEFAULT '',
+        options       TEXT NOT NULL DEFAULT '{}',
+        note          TEXT,
+        targets       TEXT NOT NULL DEFAULT '[]',
+        topics        TEXT NOT NULL DEFAULT '[]',
+        use_count     INTEGER NOT NULL DEFAULT 0,
+        last_used_at  TEXT,
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL
+    );
+    ALTER TABLE media ADD COLUMN template_id INTEGER REFERENCES templates(id) ON DELETE SET NULL;
+    CREATE INDEX idx_media_template ON media(template_id);
+    """,
 ]
 
 

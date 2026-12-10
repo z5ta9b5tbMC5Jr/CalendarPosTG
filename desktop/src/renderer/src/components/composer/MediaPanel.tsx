@@ -6,25 +6,29 @@
 import clsx from 'clsx'
 import { AnimatePresence, motion, Reorder } from 'motion/react'
 import { GripVertical, ImagePlus, UploadCloud, X } from 'lucide-react'
-import { useState, type DragEvent } from 'react'
+import { forwardRef, useImperativeHandle, useState, type DragEvent } from 'react'
 import type { MediaItem } from '@shared/types'
 import { MediaThumb, primeThumb } from '@/components/posts/MediaThumb'
 import { Spinner } from '@/components/ui/Spinner'
 import { formatBytes } from '@/lib/format'
-import { errorMessage, importDroppedFiles, pickImages } from '@/lib/rpc'
+import { errorMessage, importDroppedFiles, pasteClipboardImage, pickImages } from '@/lib/rpc'
 import { toast } from '@/store/toasts'
 
 export const MAX_MEDIA = 10
 
-export function MediaPanel({
-  items,
-  onChange,
-  onRemove
-}: {
-  items: MediaItem[]
-  onChange: (items: MediaItem[]) => void
-  onRemove: (item: MediaItem) => void
-}) {
+export interface MediaPanelHandle {
+  /** Imagens coladas no editor: arquivos com caminho, ou null para a imagem da área de transferência */
+  paste: (files: File[] | null) => void
+}
+
+export const MediaPanel = forwardRef<
+  MediaPanelHandle,
+  {
+    items: MediaItem[]
+    onChange: (items: MediaItem[]) => void
+    onRemove: (item: MediaItem) => void
+  }
+>(function MediaPanel({ items, onChange, onRemove }, ref) {
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const remaining = MAX_MEDIA - items.length
@@ -44,6 +48,17 @@ export function MediaPanel({
       setBusy(false)
     }
   }
+
+  useImperativeHandle(ref, () => ({
+    paste: (files) => {
+      if (remaining <= 0) {
+        toast.warning(`Máximo de ${MAX_MEDIA} imagens por post`)
+        return
+      }
+      if (files) void handle(() => importDroppedFiles(files.slice(0, remaining)))
+      else void handle(pasteClipboardImage)
+    }
+  }))
 
   const onDrop = (e: DragEvent): void => {
     e.preventDefault()
@@ -107,4 +122,4 @@ export function MediaPanel({
       )}
     </div>
   )
-}
+})

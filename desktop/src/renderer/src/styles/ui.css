@@ -340,3 +340,20 @@
 
 /* Popover já posicionado: mudanças de lugar deslizam suavemente */
 .popover.is-placed { transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1), left 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* HScroll — faixa com rolagem horizontal e barra própria · Desenvolvido por: Bypass-dev */
+.hscroll { position: relative; display: flex; flex-direction: column; gap: 5px; }
+.hscroll__body { position: relative; }
+.hscroll__view { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.hscroll__view::-webkit-scrollbar { display: none; }
+.hscroll__content { display: flex; width: max-content; min-width: 100%; }
+.hscroll__arrow { position: absolute; top: 0; bottom: 0; z-index: 2; width: 26px; display: grid; place-items: center; color: var(--text-2); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast), color var(--dur-fast); }
+.hscroll__arrow:hover { color: var(--text); }
+.hscroll__arrow--left { left: 0; justify-content: start; background: linear-gradient(90deg, var(--surface) 45%, transparent); }
+.hscroll__arrow--right { right: 0; justify-content: end; background: linear-gradient(270deg, var(--surface) 45%, transparent); }
+.hscroll.can-left .hscroll__arrow--left, .hscroll.can-right .hscroll__arrow--right { opacity: 1; pointer-events: auto; }
+.hscroll__track { position: relative; height: 4px; margin: 0 2px; border-radius: 99px; background: var(--surface-2); cursor: pointer; transition: height var(--dur-fast); }
+.hscroll:hover .hscroll__track { height: 6px; }
+.hscroll__thumb { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.55), rgba(var(--accent-rgb), 0.85)); cursor: grab; touch-action: none; transition: background var(--dur-fast); }
+.hscroll__thumb:hover { background: rgba(var(--accent-rgb), 0.95); }
+.hscroll__thumb:active { cursor: grabbing; }

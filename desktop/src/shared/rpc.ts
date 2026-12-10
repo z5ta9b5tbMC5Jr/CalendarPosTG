@@ -15,6 +15,8 @@
  */
 import type {
   ActivityEntry,
+  BulkParams,
+  BulkResult,
   Chat,
   Draft,
   DraftInput,
@@ -28,6 +30,13 @@ import type {
   Settings,
   Stats,
   TelegramStatus,
+  AccountInfo,
+  AccountsList,
+  CustomEmoji,
+  CustomEmojiFile,
+  CustomEmojiPack,
+  Template,
+  TemplateInput,
   TgUser,
 } from './types'
 
@@ -73,11 +82,24 @@ export interface RpcMethods {
   'posts.setDeletion': { params: { id: number; deleteAt: string }; result: Post }
   'posts.cancelDeletion': { params: { id: number }; result: Post }
   'posts.remove': { params: { id: number }; result: { id: number } }
+  'posts.bulk': { params: BulkParams; result: BulkResult }
   'posts.measure': { params: { html: string }; result: { length: number; entities: number } }
   'drafts.list': { params: void; result: Draft[] }
   'drafts.get': { params: { id: number }; result: Draft }
   'drafts.save': { params: { draft: DraftInput }; result: Draft }
   'drafts.remove': { params: { id: number }; result: boolean }
+  'accounts.list': { params: void; result: AccountsList }
+  'accounts.add': { params: void; result: AccountInfo }
+  'accounts.switch': { params: { id: number }; result: AccountInfo }
+  'accounts.remove': { params: { id: number }; result: AccountsList }
+  'emoji.packs': { params: { refresh?: boolean }; result: CustomEmojiPack[] }
+  'emoji.pack': { params: { id: string }; result: CustomEmoji[] }
+  'emoji.files': { params: { ids: string[] }; result: CustomEmojiFile[] }
+  'templates.list': { params: void; result: Template[] }
+  'templates.save': { params: { template: TemplateInput }; result: Template }
+  'templates.rename': { params: { id: number; name: string }; result: Template }
+  'templates.use': { params: { id: number }; result: Template }
+  'templates.remove': { params: { id: number }; result: boolean }
   'folders.list': { params: void; result: Folder[] }
   'folders.save': { params: { folder: FolderInput }; result: Folder }
   'folders.setMember': { params: { folderId: number; chatId: number; member: boolean }; result: Folder }
@@ -123,6 +145,7 @@ export const RENDERER_METHODS: ReadonlySet<string> = new Set<RpcMethod>([
   'posts.setDeletion',
   'posts.cancelDeletion',
   'posts.remove',
+  'posts.bulk',
   'posts.measure',
   'posts.stats',
   'chats.topics',
@@ -131,6 +154,18 @@ export const RENDERER_METHODS: ReadonlySet<string> = new Set<RpcMethod>([
   'drafts.get',
   'drafts.save',
   'drafts.remove',
+  'accounts.list',
+  'accounts.add',
+  'accounts.switch',
+  'accounts.remove',
+  'emoji.packs',
+  'emoji.pack',
+  'emoji.files',
+  'templates.list',
+  'templates.save',
+  'templates.rename',
+  'templates.use',
+  'templates.remove',
   'folders.list',
   'folders.save',
   'folders.setMember',
@@ -179,6 +214,8 @@ export const IPC = {
   getBackendState: 'cp:get-backend-state',
   pickImages: 'cp:pick-images',
   importPaths: 'cp:import-paths',
+  clipboardTelegram: 'cp:clipboard-telegram',
+  pasteImage: 'cp:paste-image',
   appInfo: 'cp:app-info',
   openExternal: 'cp:open-external',
   setTheme: 'cp:set-theme',

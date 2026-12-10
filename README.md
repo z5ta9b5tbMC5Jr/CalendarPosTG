@@ -49,6 +49,11 @@
       Precisa de horários diferentes? Use <b>horário por destino</b>: cada canal ou grupo recebe no próprio horário, com escalonamento automático (um a cada 15 min, 1 h…).
       Organize seus chats em <b>pastas</b> (ex.: "Canais de vendas") e publique em todos de uma vez com um clique. As pastas ficam só no app, sem mexer na sua conta.
       Grupos com <b>tópicos</b>? Escolha o tópico de cada post, ou salve um <b>tópico padrão</b> por grupo para ele já vir preenchido.
+      Na tela Postagens, <b>selecione vários posts</b> e reagende (adiar, mesma data ou escalonar), defina a exclusão, cancele ou exclua todos de uma vez.
+      Anúncios que você repete? Salve como <b>modelo</b> (texto + imagens + destinos) e use quantas vezes quiser, mudando só o que for diferente.
+      <b>Emojis Premium</b> nas suas copys: escolha nos pacotes adicionados à sua conta (precisa ser Telegram Premium) e veja animados na prévia.
+      Tem mais de uma conta? Conecte até <b>3 contas do Telegram</b> e alterne pela barra lateral: cada uma com seus próprios posts, canais, pastas e modelos, e todas publicando no horário.
+      Já tem o post pronto no Telegram? <b>Copie e cole</b> (Ctrl+C / Ctrl+V) no compositor: negrito, links, spoiler, citações e emojis Premium vêm junto, e imagens copiadas viram anexo.
     </td>
   </tr>
   <tr>

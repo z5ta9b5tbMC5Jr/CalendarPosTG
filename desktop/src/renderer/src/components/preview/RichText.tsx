@@ -5,6 +5,7 @@
 
 import clsx from 'clsx'
 import { Fragment, useState, type ReactNode } from 'react'
+import { CustomEmoji } from '@/components/emoji/CustomEmoji'
 import type { MarkNode } from '@/lib/markup'
 
 const URL_RE = /\b(https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])|(@[A-Za-z][A-Za-z0-9_]{3,31})|(#[\p{L}\p{N}_]{2,})/gu
@@ -92,6 +93,8 @@ export function RichText({ nodes, linkify = true }: { nodes: MarkNode[]; linkify
               {render(n.c, key, inLink)}
             </blockquote>
           )
+        case 'emoji':
+          return <CustomEmoji key={key} id={n.id} alt={n.alt} className="tg-custom-emoji" />
         default:
           return null
       }

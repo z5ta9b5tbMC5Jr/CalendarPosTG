@@ -59,6 +59,7 @@ def register(d: Dispatcher, ctx: Context) -> None:
 
     async def logout(_: dict[str, Any]) -> Any:
         tg.clear_avatar_cache()
+        ctx.emoji.clear_cache()
         return await tg.logout()
 
     d.register("auth.status", status)

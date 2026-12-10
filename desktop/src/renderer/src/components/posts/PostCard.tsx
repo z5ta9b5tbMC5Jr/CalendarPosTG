@@ -21,7 +21,8 @@ import {
   VolumeX,
   XCircle
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { type MouseEvent, useRef, useState } from 'react'
+import { SelectCheck } from './SelectCheck'
 import type { ChatKind, Post, PostTarget, TargetStatus } from '@shared/types'
 import { AvatarStack, ChatAvatar } from '@/components/ui/Avatar'
 import { IconButton } from '@/components/ui/Button'
@@ -88,7 +89,22 @@ function TargetRow({ target, kind, username }: { target: PostTarget; kind?: Chat
   )
 }
 
-export function PostCard({ post, compact, highlight }: { post: Post; compact?: boolean; highlight?: boolean }) {
+export function PostCard({
+  post,
+  compact,
+  highlight,
+  selecting,
+  selected,
+  onSelect
+}: {
+  post: Post
+  compact?: boolean
+  highlight?: boolean
+  /** Modo de seleção em lote */
+  selecting?: boolean
+  selected?: boolean
+  onSelect?: (e: MouseEvent) => void
+}) {
   const actions = usePostActions()
   const chats = useChats((s) => s.list)
   const menuRef = useRef<HTMLButtonElement>(null)
@@ -112,11 +128,13 @@ export function PostCard({ post, compact, highlight }: { post: Post; compact?: b
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-      className={clsx('post-card', compact && 'post-card--compact', highlight && 'is-highlight')}
+      className={clsx('post-card', compact && 'post-card--compact', highlight && 'is-highlight', selecting && 'is-selecting', selected && 'is-selected')}
       style={{ ['--status-color' as string]: STATUS_META[post.status].color }}
-      onDoubleClick={() => editable && actions.edit(post)}
+      onDoubleClick={() => !selecting && editable && actions.edit(post)}
+      onClick={(e) => selecting && !(e.target as HTMLElement).closest('button, a, input, select') && onSelect?.(e)}
     >
       <span className="post-card__stripe" />
+      {selecting && <SelectCheck checked={!!selected} onClick={(e) => onSelect?.(e)} />}
       {post.media.length > 0 && !compact && (
         <div className="post-card__media">
           <MediaThumb id={post.media[0].id} />

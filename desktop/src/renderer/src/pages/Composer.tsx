@@ -11,10 +11,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Chat, Draft, DraftInput, MediaItem, Post, PostInput, PostOptions } from '@shared/types'
 import { DateTimePicker } from '@/components/composer/DateTimePicker'
 import { Editor } from '@/components/composer/Editor'
-import { MediaPanel } from '@/components/composer/MediaPanel'
+import { MediaPanel, type MediaPanelHandle } from '@/components/composer/MediaPanel'
 import { ScheduleSummary } from '@/components/composer/ScheduleSummary'
 import { TargetPicker } from '@/components/composer/TargetPicker'
 import { TargetSchedule, type TargetTiming } from '@/components/composer/TargetSchedule'
+import { TemplatePicker } from '@/components/templates/TemplatePicker'
+import { suggestName, useTemplates } from '@/store/templates'
 import { type TopicPick, TopicRows } from '@/components/composer/TopicSelect'
 import { TelegramPreview } from '@/components/preview/TelegramPreview'
 import { ChatAvatar } from '@/components/ui/Avatar'
@@ -151,6 +153,7 @@ export function ComposerPage() {
   const setDirty = useApp((s) => s.setComposerDirty)
   const settings = useApp((s) => s.settings)
   const premium = useApp((s) => !!s.telegram?.user?.premium)
+  const mediaPanel = useRef<MediaPanelHandle>(null)
   const chats = useChats((s) => s.list)
   const upsert = usePosts((s) => s.upsert)
   const upsertDraft = useDrafts((s) => s.upsert)
@@ -334,7 +337,7 @@ export function ComposerPage() {
     }
     if (params?.template) {
       fill(params.template, true)
-      if (params.template.media.length) toast.info('Post duplicado', 'Ajuste a data e confirme o novo agendamento.')
+      if (!params.templateName && params.template.media.length) toast.info('Post duplicado', 'Ajuste a data e confirme o novo agendamento.')
     } else if (params?.targets?.length) {
       setTargets(params.targets)
     } else if (params?.date) {
@@ -679,7 +682,7 @@ export function ComposerPage() {
                     </>
                   ) : shownSave === 'saved' ? (
                     <>
-                      <CheckCircle2 size={14} /> Rascunho salvo automaticamente{savedAt ? ` às ${fmt(savedAt, 'HH:mm')}` : ''}
+                      <CheckCircle2 size={14} /> Rascunho salvo{savedAt ? ` às ${fmt(savedAt, 'HH:mm')}` : ''}
                     </>
                   ) : shownSave === 'idle' ? (
                     'continuando de onde você parou'
@@ -697,6 +700,25 @@ export function ComposerPage() {
           }
           actions={
             <div className="row" style={{ gap: 6 }}>
+              <TemplatePicker
+                hasContent={!!source.trim() || media.length > 0}
+                onSaveCurrent={
+                  source.trim() || media.length > 0
+                    ? () =>
+                        useTemplates.getState().ask({
+                          suggestedName: suggestName(source),
+                          source,
+                          options,
+                          note: note.trim() || null,
+                          targets,
+                          topics: forumChats
+                            .filter((c) => topics[c.id])
+                            .map((c) => ({ chatId: c.id, topicId: topics[c.id].id, topicTitle: topics[c.id].title })),
+                          mediaIds: media.map((m) => m.id)
+                        })
+                    : undefined
+                }
+              />
               {!editId && draftCount > 0 && (
                 <Button variant="ghost" icon={<FilePen size={15} />} onClick={() => navigate('queue', { queueTab: 'drafts' })}>
                   Rascunhos ({draftCount})
@@ -735,9 +757,10 @@ export function ComposerPage() {
             value={source}
             onChange={setSource}
             limit={limit}
-            placeholder={'Escreva sua mensagem…\n\nUse a barra acima para **negrito**, __itálico__, ||spoiler|| e mais.'}
+            placeholder={'Escreva sua mensagem…\n\nUse a barra acima para **negrito**, __itálico__, ||spoiler|| e mais.\nOu cole (Ctrl+V) um post copiado do Telegram: a formatação vem junto.'}
+            onPasteImages={(files) => mediaPanel.current?.paste(files)}
           />
-          <MediaPanel items={media} onChange={setMedia} onRemove={removeMedia} />
+          <MediaPanel ref={mediaPanel} items={media} onChange={setMedia} onRemove={removeMedia} />
           {media.length > 0 && (
             <p className="hint-line">
               Com imagens, o texto vira legenda (limite de {limit.toLocaleString('pt-BR')} caracteres).

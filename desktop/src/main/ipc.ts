@@ -19,6 +19,7 @@ import type { BackendProcess } from './backend/BackendProcess'
 import type { Updater } from './updater'
 import { openExternalSafe } from './security'
 import { applyWindowTheme, isTrustedSender } from './window'
+import { readTelegramClipboard, withClipboardImage } from './clipboard'
 
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif']
 const MAX_IMPORT = 10
@@ -116,6 +117,14 @@ export function registerIpc({ backend, updater, getWindow, dataDir, secureStorag
     }
     if (valid.length === 0) return fail('invalid_media', 'Nenhuma imagem válida (JPG, PNG, WEBP, BMP, GIF).')
     return importPaths(valid)
+  })
+
+  // Colar: formatação do Telegram Desktop e imagens da área de transferência
+  ipcMain.handle(IPC.clipboardTelegram, (event) => (trusted(event) ? readTelegramClipboard() : null))
+  ipcMain.handle(IPC.pasteImage, async (event): Promise<Result<ImportResult>> => {
+    if (!trusted(event)) return fail('forbidden', 'Origem não autorizada.')
+    const res = await withClipboardImage((path) => importPaths([path]))
+    return res ?? fail('invalid_media', 'Nenhuma imagem na área de transferência.')
   })
 
   ipcMain.handle(IPC.appInfo, (event): AppInfo | null => {

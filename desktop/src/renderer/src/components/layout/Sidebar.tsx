@@ -17,7 +17,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useMemo } from 'react'
-import { Avatar } from '@/components/ui/Avatar'
+import { AccountSwitcher } from '@/components/accounts/AccountSwitcher'
 import { useApp, type Page } from '@/store/app'
 import { confirm } from '@/store/confirm'
 import { usePosts } from '@/store/posts'
@@ -123,22 +123,10 @@ export function Sidebar() {
         <span className="nav-item__label">Configurações</span>
       </button>
 
-      {user && (
-        <div className="sidebar__user">
-          <span className="sidebar__avatar">
-            <Avatar src={user.avatar} title={`${user.firstName} ${user.lastName}`} seed={user.id} size={34} />
-            <span className={clsx('status-dot', online ? 'is-online' : 'is-offline')} />
-          </span>
-          <div className="grow" style={{ minWidth: 0 }}>
-            <div className="sidebar__user-name truncate">
-              {user.firstName} {user.lastName}
-            </div>
-            <div className="sidebar__user-sub truncate">
-              {online ? (user.username ? `@${user.username}` : 'Conectado') : tgState === 'connecting' ? 'Conectando…' : 'Offline'}
-            </div>
-          </div>
-        </div>
-      )}
+      <AccountSwitcher
+        online={online}
+        sub={online ? (user?.username ? `@${user.username}` : 'Conectado') : tgState === 'connecting' ? 'Conectando…' : 'Offline'}
+      />
       <p className="credit-line sidebar__credit">
         Desenvolvido por: <b>{AUTHOR}</b>
       </p>

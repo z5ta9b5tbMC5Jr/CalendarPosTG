@@ -3,7 +3,7 @@
  * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
  */
 
-import { Ban, Copy, Pencil, RotateCcw, Send, Trash2, TimerOff, Eraser } from 'lucide-react'
+import { Ban, Copy, Pencil, RotateCcw, Send, Star, Trash2, TimerOff, Eraser } from 'lucide-react'
 import type { Post } from '@shared/types'
 import type { MenuItem } from '@/components/ui/Popover'
 import { friendlyDateTime } from '@/lib/format'
@@ -12,6 +12,7 @@ import { errorMessage, rpc } from '@/lib/rpc'
 import { useApp } from '@/store/app'
 import { confirm } from '@/store/confirm'
 import { usePosts } from '@/store/posts'
+import { suggestName, useTemplates } from '@/store/templates'
 import { toast } from '@/store/toasts'
 
 function PostSummary({ post, extra }: { post: Post; extra?: string }) {
@@ -133,12 +134,26 @@ export function usePostActions() {
     if (ok) await run(() => rpc('posts.remove', { id: post.id }), 'Registro excluído')
   }
 
+  const saveAsTemplate = (post: Post): void =>
+    useTemplates.getState().ask({
+      suggestedName: suggestName(post.source),
+      source: post.source,
+      options: post.options,
+      note: post.note,
+      targets: post.targets.map((t) => t.chatId),
+      topics: post.targets
+        .filter((t) => t.topicId && t.topicTitle)
+        .map((t) => ({ chatId: t.chatId, topicId: t.topicId as number, topicTitle: t.topicTitle as string })),
+      mediaIds: post.media.map((m) => m.id)
+    })
+
   const menuFor = (post: Post): (MenuItem | 'separator')[] => {
     const s = post.status
     const items: (MenuItem | 'separator')[] = []
     if (['scheduled', 'failed', 'cancelled', 'missed'].includes(s))
       items.push({ label: 'Editar', icon: <Pencil size={15} />, onSelect: () => edit(post) })
     items.push({ label: 'Duplicar', icon: <Copy size={15} />, onSelect: () => void duplicate(post) })
+    items.push({ label: 'Salvar como modelo', icon: <Star size={15} />, onSelect: () => saveAsTemplate(post) })
     if (['scheduled', 'missed', 'cancelled'].includes(s))
       items.push({ label: 'Publicar agora', icon: <Send size={15} />, onSelect: () => void sendNow(post) })
     if (['failed', 'partial'].includes(s))
@@ -155,5 +170,5 @@ export function usePostActions() {
     return items
   }
 
-  return { edit, duplicate, sendNow, retry, cancel, deleteNow, cancelDeletion, remove, menuFor }
+  return { edit, duplicate, saveAsTemplate, sendNow, retry, cancel, deleteNow, cancelDeletion, remove, menuFor }
 }

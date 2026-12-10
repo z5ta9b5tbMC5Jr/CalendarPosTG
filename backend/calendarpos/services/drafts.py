@@ -68,7 +68,7 @@ class DraftService:
         media_ids = v.media_id_list(p, "mediaIds", max_len=MAX_MEDIA_PER_POST)
         for mid in media_ids:
             row = self.media_repo.get(mid)
-            if row is None or row["post_id"] is not None:
+            if row is None or row["post_id"] is not None or row["template_id"] is not None:
                 raise invalid("Uma das imagens não está mais disponível.", "mediaIds")
             if row["draft_id"] is not None and row["draft_id"] != draft_id:
                 raise invalid("Uma das imagens pertence a outro rascunho.", "mediaIds")

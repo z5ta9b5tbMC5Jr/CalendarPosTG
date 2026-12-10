@@ -3,53 +3,221 @@
  * Licença MIT · https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
  */
 
-import { motion } from 'motion/react'
+/**
+ * Abertura do app (e da troca de conta): sequência cinematográfica.
+ *
+ *   0.0s  escuridão, aurora e estrelas surgem; um feixe de luz atravessa a tela
+ *   0.3s  o contorno do ícone é desenhado e preenchido
+ *   0.7s  o avião de papel chega voando em curva, com rastro, e pousa no ícone
+ *   1.1s  onda de choque + brilho; o nome se revela letra a letra
+ *   1.5s  status com reflexo e linha de progresso luminosa
+ *
+ * Com "reduzir movimento" no sistema, tudo aparece de forma simples.
+ *
+ * Desenvolvido por: Bypass-dev
+ */
+
+import { motion, useReducedMotion } from 'motion/react'
 import { AlertOctagon, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { CREDITS } from '@shared/meta'
 import type { BackendState } from '@shared/types'
-import { LogoMark } from '@/components/layout/Logo'
+
+const EASE = [0.16, 1, 0.3, 1] as const
+const WORD = 'CalendarPos'
+
+/** Duração mínima da abertura para a sequência não ser cortada no meio */
+export const SPLASH_MIN_MS = 1900
+
+function CinematicMark({ still }: { still: boolean }) {
+  const t = (delay: number): { delay: number } => ({ delay: still ? 0 : delay })
+  return (
+    <div className="cine-mark">
+      <motion.span
+        className="cine-mark__glow"
+        initial={{ opacity: 0, scale: 0.4 }}
+        animate={{ opacity: [0, 0.9, 0.55], scale: [0.4, 1.25, 1] }}
+        transition={{ duration: still ? 0 : 1.6, ...t(0.9), ease: EASE }}
+      />
+      {!still && (
+        <>
+          <motion.span
+            className="cine-mark__shock"
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: [0, 0.7, 0], scale: [0.5, 1.15, 2.4] }}
+            transition={{ duration: 1.1, delay: 1.08, ease: 'easeOut' }}
+          />
+          <motion.span
+            className="cine-mark__shock cine-mark__shock--late"
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: [0, 0.4, 0], scale: [0.5, 1.3, 3.1] }}
+            transition={{ duration: 1.5, delay: 1.2, ease: 'easeOut' }}
+          />
+          <motion.div className="cine-mark__orbit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4, duration: 0.8 }}>
+            <span />
+            <span />
+            <span />
+          </motion.div>
+        </>
+      )}
+      <svg className="cine-mark__svg" viewBox="-40 -40 144 144" aria-hidden>
+        <defs>
+          <linearGradient id="cine-fill" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="var(--accent)" />
+            <stop offset="1" stopColor="var(--accent-2)" />
+          </linearGradient>
+          <linearGradient id="cine-stroke" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
+            <stop offset="1" stopColor="var(--accent-2)" />
+          </linearGradient>
+          <linearGradient id="cine-trail" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0.85" />
+          </linearGradient>
+          <filter id="cine-soft" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.2" />
+          </filter>
+        </defs>
+        {/* Contorno desenhado e preenchimento */}
+        <motion.rect
+          x="2"
+          y="2"
+          width="60"
+          height="60"
+          rx="17"
+          fill="url(#cine-fill)"
+          initial={{ fillOpacity: 0 }}
+          animate={{ fillOpacity: 1 }}
+          transition={{ duration: still ? 0 : 0.7, ...t(0.62), ease: EASE }}
+        />
+        <motion.rect
+          x="2"
+          y="2"
+          width="60"
+          height="60"
+          rx="17"
+          fill="none"
+          stroke="url(#cine-stroke)"
+          strokeWidth="1.6"
+          initial={{ pathLength: 0, opacity: 1 }}
+          animate={{ pathLength: 1, opacity: [1, 1, 0] }}
+          transition={{ pathLength: { duration: still ? 0 : 0.75, ...t(0.25), ease: 'easeInOut' }, opacity: { duration: still ? 0 : 1.6, ...t(0.25), times: [0, 0.7, 1] } }}
+        />
+        {/* Rastro do voo */}
+        {!still && (
+          <motion.path
+            d="M-34 96 C -6 78, 4 52, 30 34"
+            fill="none"
+            stroke="url(#cine-trail)"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            filter="url(#cine-soft)"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: [0, 1, 1], opacity: [0, 0.9, 0] }}
+            transition={{ duration: 1, delay: 0.55, ease: 'easeOut', times: [0, 0.55, 1] }}
+          />
+        )}
+        {/* Avião de papel chegando em curva */}
+        <motion.g
+          initial={still ? false : { x: -62, y: 58, rotate: -28, scale: 0.55, opacity: 0 }}
+          animate={{ x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }}
+          transition={{
+            duration: 0.85,
+            delay: 0.55,
+            ease: EASE,
+            opacity: { duration: 0.25, delay: 0.55 }
+          }}
+          style={{ transformOrigin: '32px 32px', transformBox: 'view-box' }}
+        >
+          <path d="M13 31 50 17 27 36.5Z" fill="#fff" />
+          <path d="M27 36.5 50 17 42 47 30.5 39.5Z" fill="#ece8ff" />
+          <path d="M27 36.5 30.5 39.5 27 45Z" fill="#c4bcff" />
+        </motion.g>
+      </svg>
+    </div>
+  )
+}
 
 export function Splash({ state }: { state: BackendState | null }) {
   const failed = state === 'failed'
+  const still = !!useReducedMotion()
   const [reason, setReason] = useState<string | null>(null)
 
   useEffect(() => {
     if (failed) void window.calendarpos.backend.error().then(setReason)
   }, [failed])
+
+  const d = (s: number): number => (still ? 0 : s)
+
   return (
-    <div className="splash drag">
-      <motion.div
-        className="splash__logo"
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 200, damping: 18 }}
-      >
-        <LogoMark size={72} />
-        {!failed && <span className="splash__ring" />}
-      </motion.div>
-      {failed ? (
-        <div className="splash__error">
-          <AlertOctagon size={20} />
-          <div>
-            <b>Não foi possível iniciar o serviço interno.</b>
-            <p className="muted">
-              {reason ?? 'Verifique se o Python e as dependências do backend estão instalados (veja o README) e reinicie o app.'}
+    <div className={`splash cine drag${still ? ' is-still' : ''}`}>
+      {/* Cenário */}
+      <div className="cine__aurora" aria-hidden>
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="cine__stars" aria-hidden />
+      <div className="cine__stars cine__stars--far" aria-hidden />
+      {!still && <span className="cine__flare" aria-hidden />}
+      <div className="cine__grain" aria-hidden />
+      <div className="cine__vignette" aria-hidden />
+
+      {/* Cena */}
+      <motion.div className="cine__stage" initial={{ scale: still ? 1 : 1.06 }} animate={{ scale: 1 }} transition={{ duration: 3.2, ease: EASE }}>
+        <CinematicMark still={still} />
+
+        <h1 className="cine__word" aria-label="CalendarPosTG">
+          {WORD.split('').map((ch, i) => (
+            <motion.span
+              key={i}
+              initial={{ opacity: 0, y: still ? 0 : 14, filter: still ? 'blur(0px)' : 'blur(10px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              transition={{ duration: 0.7, delay: d(1.05 + i * 0.035), ease: EASE }}
+            >
+              {ch}
+            </motion.span>
+          ))}
+          <motion.b
+            initial={{ opacity: 0, scale: still ? 1 : 0.6, filter: still ? 'blur(0px)' : 'blur(12px)' }}
+            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+            transition={{ duration: 0.8, delay: d(1.05 + WORD.length * 0.035), ease: EASE }}
+          >
+            TG
+          </motion.b>
+        </h1>
+
+        {failed ? (
+          <motion.div className="splash__error" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <AlertOctagon size={20} />
+            <div>
+              <b>Não foi possível iniciar o serviço interno.</b>
+              <p className="muted">
+                {reason ?? 'Verifique se o Python e as dependências do backend estão instalados (veja o README) e reinicie o app.'}
+              </p>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div className="cine__status" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.5), duration: 0.6 }}>
+            <p className="cine__text">
+              {state === 'restarting' ? (
+                <>
+                  <RotateCw size={13} className="spin" /> Reiniciando serviço…
+                </>
+              ) : (
+                'Preparando o agendador'
+              )}
             </p>
-          </div>
-        </div>
-      ) : (
-        <motion.p className="muted splash__text" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
-          {state === 'restarting' ? (
-            <>
-              <RotateCw size={14} className="spin" /> Reiniciando serviço…
-            </>
-          ) : (
-            'Preparando o agendador…'
-          )}
-        </motion.p>
-      )}
-      <p className="credit-line splash__credit">{CREDITS}</p>
+            <span className="cine__progress">
+              <span />
+            </span>
+          </motion.div>
+        )}
+      </motion.div>
+
+      <motion.p className="credit-line splash__credit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.9), duration: 0.8 }}>
+        {CREDITS}
+      </motion.p>
     </div>
   )
 }

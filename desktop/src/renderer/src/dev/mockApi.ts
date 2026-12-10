@@ -17,7 +17,7 @@
  * Desenvolvido por: Bypass-dev
  */
 import type { CalendarPosApi } from '../../../preload/index'
-import type { ActivityEntry, Chat, Draft, DraftInput, Folder, FolderInput, ForumTopic, MediaItem, Post, PostInput, PostStatus, Settings, TelegramStatus, UpdateStatus } from '@shared/types'
+import type { AccountInfo, ActivityEntry, BulkParams, BulkResult, Chat, ClipboardTelegram, Draft, DraftInput, Folder, FolderInput, ForumTopic, MediaItem, Post, PostInput, PostStatus, Settings, TelegramStatus, Template, TemplateInput, UpdateStatus } from '@shared/types'
 
 const qs = new URLSearchParams(location.search)
 const now = Date.now()
@@ -80,6 +80,39 @@ const posts: Post[] = [
 ]
 
 const noSchedule = { mode: 'at' as const, sendAt: null, deleteOn: false, deleteMode: 'after' as const, deleteAfterHours: 24, deleteAt: null }
+// Emojis Premium de demonstração (desenhos simples em SVG)
+const EMOJI_PACKS = [
+  { id: '910', title: 'Neon Vendas', items: ['🔥', '💰', '🚀', '✅', '⭐', '💎', '📣', '🎯', '⚡', '🏆', '👑', '💸', '📈', '🛒', '🎁', '❤️'] },
+  { id: '920', title: 'Setas & Selos', items: ['👉', '👇', '☝️', '✔️', '❌', '🆕', '🔝', '🆓', '💯', '‼️', '⏰', '📌'] },
+  { id: '930', title: 'Pacote 3', items: ['🦊', '✨', '🎉', '💥'] },
+  { id: '940', title: 'Pacote 4', items: ['🐉', '✨', '🎉', '💥'] },
+  { id: '950', title: 'Pacote 5', items: ['🌈', '✨', '🎉', '💥'] },
+  { id: '960', title: 'Pacote 6', items: ['🍕', '✨', '🎉', '💥'] },
+  { id: '970', title: 'Pacote 7', items: ['⚽', '✨', '🎉', '💥'] },
+  { id: '980', title: 'Pacote 8', items: ['🎮', '✨', '🎉', '💥'] },
+  { id: '990', title: 'Pacote 9', items: ['🎧', '✨', '🎉', '💥'] },
+  { id: '1000', title: 'Pacote 10', items: ['🚗', '✨', '🎉', '💥'] },
+  { id: '1010', title: 'Pacote 11', items: ['🌙', '✨', '🎉', '💥'] },
+  { id: '1020', title: 'Pacote 12', items: ['🍀', '✨', '🎉', '💥'] }
+]
+const EMOJI_COLORS = ['#ff5a5f', '#f5b83d', '#8b5cf6', '#22c55e', '#06b6d4', '#ec4899', '#f97316', '#3b82f6']
+function demoEmoji(id: string): string {
+  const pack = EMOJI_PACKS.find((x) => id.startsWith(x.id))
+  const i = pack ? Number(id.slice(pack.id.length)) : 0
+  const alt = pack?.items[i] ?? '⭐'
+  const c1 = EMOJI_COLORS[i % EMOJI_COLORS.length]
+  const c2 = EMOJI_COLORS[(i + 3) % EMOJI_COLORS.length]
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect x="6" y="6" width="88" height="88" rx="26" fill="url(#g)"/><text x="50" y="66" font-size="48" text-anchor="middle">${alt}</text></svg>`
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+}
+
+// Modelos de demonstração
+let templateSeq = 3
+const templates: Template[] = [
+  { id: 1, name: 'Anúncio — Curso de Inglês', source: '🇺🇸 **Inglês fluente em 6 meses!**\n\nAulas ao vivo, certificado e suporte. Vagas limitadas: chame no privado 👇', options: { silent: false, disablePreview: true, pin: true }, note: null, targets: [chats[1].id, chats[3].id], topics: [], media: [], useCount: 7, lastUsedAt: iso(-180), createdAt: iso(-20000), updatedAt: iso(-180) },
+  { id: 2, name: 'Divulgação semanal do grupo', source: '📣 Entre no nosso grupo e receba conteúdo todo dia! Link na bio.', options: { silent: true, disablePreview: false, pin: false }, note: null, targets: [], topics: [], media: [], useCount: 0, lastUsedAt: null, createdAt: iso(-5000), updatedAt: iso(-5000) }
+]
+
 // Pastas de demonstração
 let folderSeq = 3
 const folders: Folder[] = [
@@ -163,7 +196,14 @@ let settings: Settings = {
   autoUpdate: true
 }
 
-const user = { id: 7, firstName: 'Ana', lastName: 'Souza', username: 'anasouza', phoneMasked: '•••• 4321', premium: false, avatar: null }
+const user = { id: 7, firstName: 'Ana', lastName: 'Souza', username: 'anasouza', phoneMasked: '•••• 4321', premium: true, avatar: null }
+
+// Contas de demonstração
+const accounts: AccountInfo[] = [
+  { id: 1, active: true, primary: true, state: 'ready', user, scheduled: 5 },
+  { id: 2, active: false, primary: false, state: 'ready', user: { id: 8, firstName: 'Loja', lastName: 'Ofertas', username: 'lojaofertas', phoneMasked: '•••• 8812', premium: false, avatar: null }, scheduled: 12 }
+]
+
 let telegram: TelegramStatus = qs.has('onboarding')
   ? { state: 'unconfigured', configured: false, authorized: false, user: null }
   : { state: 'ready', configured: true, authorized: true, user }
@@ -215,6 +255,8 @@ function handle(method: string, p: Record<string, unknown>): unknown {
     }
     case 'chats.avatar':
       return null
+    case 'posts.bulk':
+      return bulk(p as unknown as BulkParams)
     case 'posts.list':
       return posts
     case 'posts.get':
@@ -230,6 +272,57 @@ function handle(method: string, p: Record<string, unknown>): unknown {
       return drafts.find((d) => d.id === p.id)
     case 'drafts.save':
       return saveDraft(p.draft as DraftInput)
+    case 'accounts.list':
+      return { max: 3, accounts }
+    case 'accounts.add': {
+      const acc: AccountInfo = { id: accounts.length + 1, active: true, primary: false, state: 'logged_out', user: null, scheduled: 0 }
+      accounts.forEach((x) => (x.active = false))
+      accounts.push(acc)
+      return acc
+    }
+    case 'accounts.switch': {
+      accounts.forEach((x) => (x.active = x.id === p.id))
+      return accounts.find((x) => x.id === p.id)
+    }
+    case 'accounts.remove': {
+      const i = accounts.findIndex((x) => x.id === p.id)
+      if (i > 0) accounts.splice(i, 1)
+      return { max: 3, accounts }
+    }
+    case 'emoji.packs':
+      return EMOJI_PACKS.map((p) => ({ id: p.id, title: p.title, shortName: p.id, count: p.items.length, thumbId: `${p.id}0` }))
+    case 'emoji.pack':
+      return (EMOJI_PACKS.find((x) => x.id === p.id)?.items ?? []).map((alt, i) => ({ id: `${p.id}${i}`, alt, kind: 'image' }))
+    case 'emoji.files':
+      return (p.ids as string[]).map((id) => ({ id, kind: 'image', data: demoEmoji(id) }))
+    case 'templates.list':
+      return templates
+    case 'templates.save': {
+      const input = p.template as TemplateInput
+      const now = new Date().toISOString()
+      const data = { name: input.name, source: input.source, options: input.options, note: input.note, targets: input.targets, topics: input.topics, media: input.mediaIds.length ? [demoMedia()] : [] }
+      const existing = templates.find((t) => t.id === input.id)
+      if (existing) return Object.assign(existing, data, { updatedAt: now })
+      const created: Template = { id: templateSeq++, ...data, useCount: 0, lastUsedAt: null, createdAt: now, updatedAt: now }
+      templates.unshift(created)
+      return created
+    }
+    case 'templates.rename': {
+      const t = templates.find((x) => x.id === p.id) as Template
+      t.name = String(p.name)
+      return t
+    }
+    case 'templates.use': {
+      const t = templates.find((x) => x.id === p.id) as Template
+      t.useCount += 1
+      t.lastUsedAt = new Date().toISOString()
+      return { ...t, media: t.media.map(() => demoMedia()) }
+    }
+    case 'templates.remove': {
+      const i = templates.findIndex((t) => t.id === p.id)
+      if (i >= 0) templates.splice(i, 1)
+      return true
+    }
     case 'folders.list':
       return folders
     case 'folders.save': {
@@ -302,14 +395,75 @@ function handle(method: string, p: Record<string, unknown>): unknown {
   }
 }
 
+// Eventos simulados (como os que o backend real emite)
+const listeners: Record<string, Set<(data: unknown) => void>> = {}
+function emit(event: string, data: unknown): void {
+  setTimeout(() => listeners[event]?.forEach((cb) => cb(data)), 0)
+}
+
+function bulk(p: BulkParams): BulkResult {
+  const done: number[] = []
+  const failed: { id: number; error: string }[] = []
+  p.ids.forEach((id, i) => {
+    const post = posts.find((x) => x.id === id)
+    if (!post) return failed.push({ id, error: 'Post não encontrado.' })
+    const shift = (d: string | null, ms: number): string | null => (d ? new Date(new Date(d).getTime() + ms).toISOString() : null)
+    switch (p.action) {
+      case 'reschedule': {
+        const target =
+          p.mode === 'shift'
+            ? new Date(post.sendAt).getTime() + (p.minutes ?? 0) * 60_000
+            : new Date(p.sendAt as string).getTime() + (p.mode === 'stagger' ? (p.intervalMinutes ?? 0) * 60_000 * i : 0)
+        if (target < Date.now() - 60_000) return failed.push({ id, error: 'A data de publicação já passou.' })
+        const ms = target - new Date(post.sendAt).getTime()
+        post.sendAt = shift(post.sendAt, ms) as string
+        post.deleteAt = shift(post.deleteAt, ms)
+        post.status = 'scheduled'
+        for (const t of post.targets) Object.assign(t, { status: 'pending', sendAt: shift(t.sendAt, ms), deleteAt: shift(t.deleteAt, ms) })
+        break
+      }
+      case 'setDeletion':
+        post.deleteAt = p.afterHours ? new Date(new Date(post.sendAt).getTime() + p.afterHours * 3_600_000).toISOString() : (p.deleteAt ?? null)
+        break
+      case 'cancelDeletion':
+        post.deleteAt = null
+        break
+      case 'cancel':
+        post.status = 'cancelled'
+        break
+      case 'sendNow':
+        post.sendAt = new Date().toISOString()
+        break
+      case 'remove':
+        posts.splice(posts.indexOf(post), 1)
+        emit('post.removed', { id })
+        return done.push(id)
+      default:
+        return failed.push({ id, error: 'Indisponível no modo demonstração.' })
+    }
+    emit('post.updated', { ...post, targets: post.targets.map((t) => ({ ...t })) })
+    done.push(id)
+  })
+  return { done, failed }
+}
+
 export function installMockApi(): void {
   const api: CalendarPosApi = {
     invoke: ((method: string, params?: Record<string, unknown>) => ok(handle(method, params ?? {}))) as CalendarPosApi['invoke'],
-    on: () => () => undefined,
+    on: ((event: string, cb: (data: unknown) => void) => {
+      ;(listeners[event] ??= new Set()).add(cb)
+      return () => listeners[event]?.delete(cb)
+    }) as CalendarPosApi['on'],
     backend: { state: () => delay('ready' as const), error: () => delay(null), onState: () => () => undefined },
     media: {
       pick: () => ok({ items: [demoMedia()], errors: [] }),
-      importFiles: () => ok({ items: [], errors: ['Modo demonstração: anexos indisponíveis.'] })
+      importFiles: () => ok({ items: [], errors: ['Modo demonstração: anexos indisponíveis.'] }),
+      pathsOf: () => [],
+      pasteImage: () => ok({ items: [demoMedia()], errors: [] })
+    },
+    clipboard: {
+      /** No modo demonstração, testes podem simular a área de transferência do Telegram */
+      telegram: () => Promise.resolve((window as unknown as { __tgClipboard?: ClipboardTelegram }).__tgClipboard ?? null)
     },
     app: {
       info: () =>

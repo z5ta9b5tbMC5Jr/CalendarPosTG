@@ -17,6 +17,8 @@ export interface ComposerParams {
   date?: string
   /** Rascunho a continuar editando */
   draftId?: number
+  /** Nome do modelo usado para preencher o post */
+  templateName?: string
   /** Destinos já marcados (ex.: "Postar na pasta") */
   targets?: number[]
 }

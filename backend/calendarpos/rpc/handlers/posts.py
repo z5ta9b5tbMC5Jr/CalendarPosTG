@@ -6,14 +6,23 @@ Desenvolvido por: Bypass-dev
 
 from __future__ import annotations
 
+import logging
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from ...timeutil import now_iso
+from ...timeutil import now_iso, parse_iso
 from .. import validation as v
+from ..errors import RpcError, not_found
 
 if TYPE_CHECKING:
     from ...app import Context
     from ..server import Dispatcher
+
+
+log = logging.getLogger(__name__)
+
+MAX_BULK = 500
+BULK_ACTIONS = ("reschedule", "setDeletion", "cancelDeletion", "cancel", "sendNow", "retry", "deleteNow", "remove")
 
 
 def register(d: Dispatcher, ctx: Context) -> None:
@@ -60,6 +69,61 @@ def register(d: Dispatcher, ctx: Context) -> None:
     async def remove(p: dict[str, Any]) -> Any:
         return svc.remove(pid(p))
 
+    async def bulk(p: dict[str, Any]) -> Any:
+        """Mesma ação em vários posts. Cada post dá certo ou falha sozinho (nunca para no meio)."""
+        ids = list(dict.fromkeys(v.int_list(p, "ids", min_len=1, max_len=MAX_BULK)))
+        action = v.one_of(p, "action", BULK_ACTIONS)
+        done: list[int] = []
+        failed: list[dict[str, Any]] = []
+
+        # Parâmetros validados uma vez, antes de mexer em qualquer post
+        if action == "reschedule":
+            mode = v.one_of(p, "mode", ("at", "shift", "stagger"))
+            if mode == "shift":
+                minutes = v.req_int(p, "minutes", min_v=-366 * 24 * 60, max_v=366 * 24 * 60)
+            else:
+                start = v.req_datetime(p, "sendAt")
+                interval = v.req_int(p, "intervalMinutes", min_v=1, max_v=7 * 24 * 60) if mode == "stagger" else 0
+        elif action == "setDeletion":
+            hours = v.req_int(p, "afterHours", min_v=1, max_v=366 * 24) if p.get("afterHours") is not None else None
+            if hours is None:
+                v.req_datetime(p, "deleteAt")
+
+        for i, post_id in enumerate(ids):
+            try:
+                if action == "reschedule":
+                    if mode == "shift":
+                        row = ctx.posts.get_row(post_id)
+                        if row is None:
+                            raise not_found("Post")
+                        svc.reschedule(post_id, parse_iso(row["send_at"]) + timedelta(minutes=minutes))
+                    else:
+                        svc.reschedule(post_id, start + timedelta(minutes=interval * i))
+                elif action == "setDeletion":
+                    if hours is not None:
+                        svc.deletion_after(post_id, hours)
+                    else:
+                        svc.set_deletion(post_id, p)
+                elif action == "cancelDeletion":
+                    svc.cancel_deletion(post_id)
+                elif action == "cancel":
+                    svc.cancel(post_id)
+                elif action == "sendNow":
+                    svc.send_now(post_id)
+                elif action == "retry":
+                    svc.retry(post_id)
+                elif action == "deleteNow":
+                    await ctx.scheduler.delete_now(post_id)
+                elif action == "remove":
+                    svc.remove(post_id)
+                done.append(post_id)
+            except RpcError as err:
+                failed.append({"id": post_id, "error": err.message})
+            except Exception:  # noqa: BLE001 — um post com problema não interrompe os outros
+                log.exception("Falha na ação em lote %s do post %s", action, post_id)
+                failed.append({"id": post_id, "error": "Erro inesperado ao processar este post."})
+        return {"done": done, "failed": failed}
+
     async def measure(p: dict[str, Any]) -> Any:
         return svc.preview_length(v.req_str(p, "html", min_len=0, max_len=64 * 1024, strip=False))
 
@@ -77,5 +141,6 @@ def register(d: Dispatcher, ctx: Context) -> None:
     d.register("posts.setDeletion", set_deletion)
     d.register("posts.cancelDeletion", cancel_deletion)
     d.register("posts.remove", remove)
+    d.register("posts.bulk", bulk)
     d.register("posts.measure", measure)
     d.register("posts.stats", stats)

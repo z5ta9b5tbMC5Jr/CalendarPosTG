@@ -19,6 +19,7 @@ const DEV_CSP = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self' ws://localhost:* http://localhost:*",
   "object-src 'none'",

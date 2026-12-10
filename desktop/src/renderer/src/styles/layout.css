@@ -107,3 +107,34 @@
 .splash__text { display: flex; align-items: center; gap: 6px; }
 .splash__error { display: flex; gap: 12px; max-width: 440px; padding: 16px; border-radius: var(--r-md); background: var(--danger-soft); color: var(--danger); -webkit-app-region: no-drag; }
 .splash__error p { margin-top: 4px; font-size: 13px; }
+
+/* Várias contas — Desenvolvido por: Bypass-dev */
+.sidebar__user--btn { width: 100%; cursor: pointer; text-align: left; color: inherit; transition: border-color var(--dur-fast), background var(--dur-fast); }
+.sidebar__user--btn:hover, .sidebar__user--btn.is-open { border-color: rgba(var(--accent-rgb), 0.45); background: var(--surface-2); }
+.sidebar__user-chevron { flex: none; color: var(--text-3); }
+.account-popover { width: 280px; padding: 0; overflow: hidden; }
+.account-popover__head { display: flex; justify-content: space-between; padding: 11px 14px 6px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.account-popover__list { display: flex; flex-direction: column; gap: 2px; padding: 0 6px 6px; }
+.account-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: var(--r-sm); text-align: left; color: var(--text); transition: background var(--dur-fast); }
+.account-option:hover:not(:disabled) { background: var(--surface-2); }
+.account-option.is-active { background: var(--accent-soft); }
+.account-option__text { display: flex; flex-direction: column; min-width: 0; }
+.account-option__text b { font-size: 13px; }
+.account-option__text span { font-size: 11.5px; color: var(--text-3); }
+.account-option__check { color: var(--accent); flex: none; }
+.account-popover__foot { display: flex; flex-direction: column; padding: 6px; border-top: 1px solid var(--border); }
+.account-popover__action { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; color: var(--text-2); text-align: left; }
+.account-popover__action:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.account-popover__action:disabled { opacity: 0.55; cursor: not-allowed; }
+.account-switching { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(8, 8, 12, 0.72); backdrop-filter: blur(8px); }
+.account-switching__box { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 26px 34px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); color: var(--text); font-weight: 600; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.account-switching__box svg { color: var(--accent); }
+.accounts { display: flex; flex-direction: column; gap: 10px; }
+.accounts .account { padding: 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.accounts__foot { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.accounts__foot .subtle { display: inline; font-size: 12px; line-height: 1.5; }
+.accounts__foot .subtle svg { vertical-align: -2px; }
+.ob-accounts { display: flex; justify-content: center; gap: 16px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.ob-accounts button { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.ob-accounts button:hover:not(:disabled) { color: var(--accent); }
+.ob-accounts button.is-danger:hover:not(:disabled) { color: var(--danger); }

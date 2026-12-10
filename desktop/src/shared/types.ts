@@ -300,3 +300,106 @@ export interface FolderInput {
   emoji: string | null
   chatIds: number[]
 }
+
+/** Ações em lote na tela Postagens (cada post dá certo ou falha sozinho) */
+export type BulkAction = 'reschedule' | 'setDeletion' | 'cancelDeletion' | 'cancel' | 'sendNow' | 'retry' | 'deleteNow' | 'remove'
+
+export interface BulkParams {
+  ids: number[]
+  action: BulkAction
+  /** reschedule: "at" (nova data), "shift" (adiar/adiantar), "stagger" (um depois do outro) */
+  mode?: 'at' | 'shift' | 'stagger'
+  sendAt?: string
+  minutes?: number
+  intervalMinutes?: number
+  /** setDeletion: data exata ou X horas depois de publicar */
+  deleteAt?: string
+  afterHours?: number
+}
+
+export interface BulkResult {
+  done: number[]
+  failed: { id: number; error: string }[]
+}
+
+/** Modelo de post: copy + imagens prontas para reutilizar (anúncios, divulgação) */
+export interface Template {
+  id: number
+  name: string
+  source: string
+  options: PostOptions
+  note: string | null
+  /** Destinos sugeridos (opcional) */
+  targets: number[]
+  topics: TopicChoice[]
+  media: MediaItem[]
+  useCount: number
+  lastUsedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TemplateInput {
+  id?: number
+  name: string
+  source: string
+  options: PostOptions
+  note: string | null
+  targets: number[]
+  topics: TopicChoice[]
+  mediaIds: string[]
+}
+
+/** Emoji Premium (custom emoji). Ids são texto: passam do limite seguro de número do JS. */
+export type CustomEmojiKind = 'tgs' | 'webm' | 'image'
+
+export interface CustomEmojiPack {
+  id: string
+  title: string
+  shortName: string
+  count: number
+  thumbId: string | null
+}
+
+export interface CustomEmoji {
+  id: string
+  alt: string
+  kind: CustomEmojiKind
+}
+
+export interface CustomEmojiFile {
+  id: string
+  kind: CustomEmojiKind
+  /** JSON do Lottie (tgs) ou data URL (webm / imagem) */
+  data: string
+}
+
+/** Conta do Telegram conectada ao app (até 3, cada uma com seus próprios dados) */
+export interface AccountInfo {
+  id: number
+  active: boolean
+  /** A primeira conta: usa a pasta de dados original e não pode ser removida */
+  primary: boolean
+  state: TelegramState
+  user: TgUser | null
+  /** Posts agendados nesta conta */
+  scheduled: number
+}
+
+export interface AccountsList {
+  max: number
+  accounts: AccountInfo[]
+}
+
+/** Formatação copiada do Telegram Desktop (tags do campo de texto dele) */
+export interface ClipboardTag {
+  offset: number
+  length: number
+  /** Ex.: "**", "__", "||", ">", "```py", "custom-emoji://123?4", "https://…"; várias juntas com "\\" */
+  id: string
+}
+
+export interface ClipboardTelegram {
+  text: string
+  tags: ClipboardTag[]
+}

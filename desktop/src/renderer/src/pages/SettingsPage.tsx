@@ -11,7 +11,6 @@ import {
   Code2,
   Check,
   FolderOpen,
-  LogOut,
   Monitor,
   Moon,
   Palette,
@@ -28,7 +27,7 @@ import { AUTHOR, RELEASES_URL, REPO_URL } from '@shared/meta'
 import type { Accent, AppInfo, ConfirmLevel, Settings, ThemeMode } from '@shared/types'
 import { LogoMark } from '@/components/layout/Logo'
 import { UpdatesCard } from '@/components/settings/UpdatesCard'
-import { Avatar } from '@/components/ui/Avatar'
+import { AccountsCard } from '@/components/accounts/AccountsCard'
 import { Button } from '@/components/ui/Button'
 import { Segmented, Switch } from '@/components/ui/Controls'
 import { Card, PageHeader, Section } from '@/components/ui/Misc'
@@ -52,7 +51,6 @@ const GRACE_OPTIONS = [15, 30, 60, 180, 360, 720, 1440]
 export function SettingsPage() {
   const settings = useApp((s) => s.settings)
   const update = useApp((s) => s.updateSettings)
-  const telegram = useApp((s) => s.telegram)
   const setTelegram = useApp((s) => s.setTelegram)
   const resetChats = useChats((s) => s.reset)
   const [info, setInfo] = useState<AppInfo | null>(null)
@@ -86,7 +84,6 @@ export function SettingsPage() {
     }
   }
 
-  const user = telegram?.user
 
   return (
     <div className="page settings">
@@ -186,25 +183,8 @@ export function SettingsPage() {
         </Card>
 
         <Card className="settings__card">
-          <Section title={<><User size={16} /> Conta do Telegram</>}>
-            {user ? (
-              <div className="account">
-                <Avatar src={user.avatar} title={`${user.firstName} ${user.lastName}`} seed={user.id} size={48} />
-                <div className="grow">
-                  <b>
-                    {user.firstName} {user.lastName} {user.premium && <span className="badge badge--accent">Premium</span>}
-                  </b>
-                  <div className="subtle">
-                    {user.username ? `@${user.username}` : ''} {user.phoneMasked && `· ${user.phoneMasked}`}
-                  </div>
-                </div>
-                <Button variant="danger" icon={<LogOut size={15} />} onClick={() => void logout()}>
-                  Desconectar
-                </Button>
-              </div>
-            ) : (
-              <p className="subtle">Nenhuma conta conectada.</p>
-            )}
+          <Section title={<><User size={16} /> Contas do Telegram</>}>
+            <AccountsCard onLogout={() => void logout()} />
           </Section>
         </Card>
 
