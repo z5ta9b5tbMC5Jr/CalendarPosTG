@@ -114,10 +114,13 @@ function notesToText(notes: UpdateInfo['releaseNotes']): string | null {
 export class Updater {
   private status: UpdateStatus
   private timer: ReturnType<typeof setInterval> | null = null
+  /** Instalação que nunca se atualiza sozinha (portátil, .deb, macOS). Fixo desde a abertura. */
+  private readonly installManual: boolean
 
   constructor(private readonly deps: UpdaterDeps) {
     const dev = devReason()
     const manual = dev ? null : manualReason()
+    this.installManual = manual !== null
     this.status = {
       state: dev ? 'unsupported' : 'idle',
       currentVersion: app.getVersion(),
@@ -144,7 +147,7 @@ export class Updater {
 
   start(): void {
     if (this.status.state === 'unsupported') return
-    if (!this.status.manual) this.setupAuto()
+    if (!this.installManual) this.setupAuto()
     setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
     this.timer = setInterval(() => void this.check(), CHECK_INTERVAL)
   }
@@ -244,10 +247,12 @@ export class Updater {
   async check(): Promise<UpdateStatus> {
     const busy = ['checking', 'downloading', 'downloaded', 'installing', 'unsupported']
     if (busy.includes(this.status.state)) return this.status
-    if (this.status.manual) {
+    if (this.installManual) {
       await this.checkManual()
       return this.status
     }
+    // Um erro passageiro antes pode ter mostrado o aviso "baixe no GitHub": tenta o automático de novo
+    if (this.status.manual) this.set({ manual: false })
     try {
       await autoUpdater.checkForUpdates()
     } catch (err) {
@@ -281,9 +286,10 @@ export class Updater {
     }
     // 2) Encerra o backend com calma (libera o executável e o banco para o instalador)
     await this.deps.backend.stop()
-    // 3) Fecha o app e roda o instalador; reabre o app ao final
+    // 3) Fecha o app e roda o instalador em silêncio (sem assistente, mantém a pasta de
+    //    instalação e os atalhos); o app reabre sozinho ao final
     this.deps.beforeInstall()
-    setImmediate(() => autoUpdater.quitAndInstall(false, true))
+    setImmediate(() => autoUpdater.quitAndInstall(true, true))
     return this.status
   }
 }
