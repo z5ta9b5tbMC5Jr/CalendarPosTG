@@ -5,7 +5,7 @@
 
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, Folders, Megaphone, Plus, RefreshCw, Search, Star, Users, X } from 'lucide-react'
+import { Check, Crown, Folders, Megaphone, Plus, RefreshCw, Search, Star, Users, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { Chat } from '@shared/types'
 import { ChatAvatar } from '@/components/ui/Avatar'
@@ -29,7 +29,7 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const [filter, setFilter] = useState<'all' | 'channel' | 'group' | 'fav'>('all')
+  const [filter, setFilter] = useState<'all' | 'mine' | 'channel' | 'group' | 'fav'>('all')
   const folders = useFolders((s) => s.list)
   /** Pasta → ids que ainda existem na conta */
   const folderIds = (chatIds: number[]): number[] => chatIds.filter((id) => chats.some((c) => c.id === id))
@@ -46,6 +46,7 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
       if (filter === 'channel' && c.kind !== 'channel') return false
       if (filter === 'group' && !(c.kind === 'group' || c.kind === 'megagroup')) return false
       if (filter === 'fav' && !c.favorite) return false
+      if (filter === 'mine' && !c.owner) return false
       if (!term) return true
       return c.title.toLowerCase().includes(term) || (c.username ?? '').toLowerCase().includes(term)
     })
@@ -94,6 +95,7 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
           {(
             [
               ['all', 'Todos', null],
+              ['mine', 'Meus', <Crown key="m" size={12} />],
               ['channel', 'Canais', <Megaphone key="c" size={12} />],
               ['group', 'Grupos', <Users key="g" size={12} />],
               ['fav', 'Favoritos', <Star key="f" size={12} />]
@@ -144,6 +146,7 @@ export function TargetPicker({ value, onChange, invalid }: { value: number[]; on
                   <span className="truncate target-option__title">
                     {c.title}
                     {c.favorite && <Star size={11} className="target-option__star" fill="currentColor" />}
+                    {c.owner && <Crown size={11} className="target-option__owner" aria-label="Sua conta é dona" />}
                   </span>
                   <span className="target-option__sub">
                     {KIND_LABEL[c.kind]}

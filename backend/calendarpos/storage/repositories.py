@@ -109,6 +109,7 @@ class ChatsRepo:
             "favorite": bool(row["favorite"]),
             "available": bool(row["available"]),
             "forum": bool(row["forum"]),
+            "owner": bool(row["owner"]),
             "defaultTopicId": row["default_topic_id"],
             "defaultTopicTitle": row["default_topic_title"],
         }
@@ -130,15 +131,16 @@ class ChatsRepo:
             for c in chats:
                 self.db.execute(
                     """
-                    INSERT INTO chats(id, raw_id, access_hash, kind, title, username, members, forum, available,
-                                      updated_at)
-                    VALUES(:id, :raw_id, :access_hash, :kind, :title, :username, :members, :forum, 1, :now)
+                    INSERT INTO chats(id, raw_id, access_hash, kind, title, username, members, forum, owner,
+                                      available, updated_at)
+                    VALUES(:id, :raw_id, :access_hash, :kind, :title, :username, :members, :forum, :owner, 1,
+                           :now)
                     ON CONFLICT(id) DO UPDATE SET
                         raw_id = excluded.raw_id, access_hash = excluded.access_hash, kind = excluded.kind,
                         title = excluded.title, username = excluded.username, members = excluded.members,
-                        forum = excluded.forum, available = 1, updated_at = excluded.updated_at
+                        forum = excluded.forum, owner = excluded.owner, available = 1, updated_at = excluded.updated_at
                     """,
-                    {**c, "forum": int(bool(c.get("forum"))), "now": now},
+                    {**c, "forum": int(bool(c.get("forum"))), "owner": int(bool(c.get("owner"))), "now": now},
                 )
 
     def set_default_topic(self, chat_id: int, topic_id: int | None, topic_title: str | None) -> None:

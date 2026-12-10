@@ -167,6 +167,8 @@ export interface Chat {
   available: boolean
   /** Supergrupo com tópicos: todo post precisa de um tópico */
   forum: boolean
+  /** A conta é dona (criadora) do canal ou grupo */
+  owner: boolean
   defaultTopicId: number | null
   defaultTopicTitle: string | null
 }

@@ -183,6 +183,12 @@ MIGRATIONS: list[str] = [
     """,
 ]
 
+# Colunas extras que não exigem nova versão do banco: versões antigas do app simplesmente as
+# ignoram (sempre listam as colunas que usam), então abrir os dados com elas continua funcionando.
+COMPATIBLE_COLUMNS: list[tuple[str, str, str]] = [
+    ("chats", "owner", "INTEGER NOT NULL DEFAULT 0"),  # a conta é dona (criadora) do chat
+]
+
 
 class Database:
     def __init__(self, path: Path) -> None:
@@ -197,6 +203,7 @@ class Database:
         self.conn.execute("PRAGMA secure_delete = ON")
         try:
             self._migrate()
+            self._ensure_columns()
         except BaseException:
             self.conn.close()
             raise
@@ -222,6 +229,12 @@ class Database:
         for old in sorted(folder.glob("calendarpos-v*.db"), key=lambda p: p.stat().st_mtime)[:-KEEP_BACKUPS]:
             old.unlink(missing_ok=True)
         return target
+
+    def _ensure_columns(self) -> None:
+        for table, column, decl in COMPATIBLE_COLUMNS:
+            existing = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+            if column not in existing:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
 
     def _migrate(self) -> None:
         current = self.schema_version

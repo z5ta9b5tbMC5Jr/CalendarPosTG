@@ -308,3 +308,4 @@
 .premium-emoji__bar { display: flex; align-items: flex-start; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .premium-emoji__packs { flex: 1; min-width: 0; }
 .premium-emoji__packs .hscroll__content { gap: 2px; }
+.target-option__owner { color: #f5b83d; flex: none; margin-left: 4px; }

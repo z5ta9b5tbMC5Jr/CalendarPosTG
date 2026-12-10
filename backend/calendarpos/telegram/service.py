@@ -318,6 +318,7 @@ class TelegramService:
                         "members": getattr(ent, "participants_count", None),
                         # Supergrupo com tópicos: o post precisa ir para um tópico específico
                         "forum": bool(kind == "megagroup" and getattr(ent, "forum", False)),
+                        "owner": bool(getattr(ent, "creator", False)),
                     }
                 )
         except Exception as exc:

@@ -24,13 +24,13 @@ const now = Date.now()
 const iso = (offsetMin: number): string => new Date(now + offsetMin * 60_000).toISOString()
 
 const chats: Chat[] = [
-  { id: -1001, kind: 'channel', title: 'Tech Insights BR', username: 'techinsightsbr', members: 48210, favorite: true, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
-  { id: -1002, kind: 'channel', title: 'Promoções Relâmpago ⚡', username: 'promorelampago', members: 132900, favorite: true, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
-  { id: -1003, kind: 'megagroup', title: 'Comunidade Dev Brasil', username: 'devbrasil', members: 8740, favorite: false, available: true, forum: true, defaultTopicId: 4, defaultTopicTitle: 'Vagas' },
-  { id: -1006, kind: 'megagroup', title: 'Clube do Investidor', username: null, members: 1530, favorite: false, available: true, forum: true, defaultTopicId: null, defaultTopicTitle: null },
-  { id: -1004, kind: 'channel', title: 'Notícias do Dia', username: null, members: 2210, favorite: false, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
-  { id: -1005, kind: 'group', title: 'Equipe Marketing', username: null, members: 14, favorite: false, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
-  { id: 42, kind: 'self', title: 'Mensagens salvas', username: null, members: null, favorite: false, available: true, forum: false, defaultTopicId: null, defaultTopicTitle: null }
+  { id: -1001, kind: 'channel', title: 'Tech Insights BR', username: 'techinsightsbr', members: 48210, favorite: true, available: true, owner: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1002, kind: 'channel', title: 'Promoções Relâmpago ⚡', username: 'promorelampago', members: 132900, favorite: true, available: true, owner: true, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1003, kind: 'megagroup', title: 'Comunidade Dev Brasil', username: 'devbrasil', members: 8740, favorite: false, available: true, owner: false, forum: true, defaultTopicId: 4, defaultTopicTitle: 'Vagas' },
+  { id: -1006, kind: 'megagroup', title: 'Clube do Investidor', username: null, members: 1530, favorite: false, available: true, owner: false, forum: true, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1004, kind: 'channel', title: 'Notícias do Dia', username: null, members: 2210, favorite: false, available: true, owner: false, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: -1005, kind: 'group', title: 'Equipe Marketing', username: null, members: 14, favorite: false, available: true, owner: false, forum: false, defaultTopicId: null, defaultTopicTitle: null },
+  { id: 42, kind: 'self', title: 'Mensagens salvas', username: null, members: null, favorite: false, available: true, owner: false, forum: false, defaultTopicId: null, defaultTopicTitle: null }
 ]
 
 let seq = 20

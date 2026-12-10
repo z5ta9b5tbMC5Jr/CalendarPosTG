@@ -480,3 +480,4 @@
 .template-option__meta { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--text-3); }
 .template-popover__save { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; font-size: 13px; font-weight: 600; text-align: left; color: #f5b83d; background: rgba(245, 184, 61, 0.08); border: 0; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; }
 .template-popover__save:hover { background: rgba(245, 184, 61, 0.16); }
+.chat-card__owner { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #f5b83d; background: rgba(245, 184, 61, 0.14); vertical-align: 1px; }

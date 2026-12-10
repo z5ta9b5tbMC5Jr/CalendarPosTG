@@ -5,7 +5,7 @@
 
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { FolderPen, FolderPlus, Folders, Megaphone, PenSquare, Radio, RefreshCw, Search, Send, Star, Users } from 'lucide-react'
+import { Crown, FolderPen, FolderPlus, Folders, Megaphone, PenSquare, Radio, RefreshCw, Search, Send, Star, Users } from 'lucide-react'
 import { type CSSProperties, useMemo, useState } from 'react'
 import type { Folder } from '@shared/types'
 import { TopicSelect } from '@/components/composer/TopicSelect'
@@ -24,7 +24,7 @@ import { FOLDER_COLORS, useFolders } from '@/store/folders'
 import { usePosts } from '@/store/posts'
 import { toast } from '@/store/toasts'
 
-type Filter = 'all' | 'channel' | 'group' | 'fav'
+type Filter = 'all' | 'mine' | 'channel' | 'group' | 'fav'
 
 export function ChannelsPage() {
   const chats = useChats((s) => s.list)
@@ -58,6 +58,7 @@ export function ChannelsPage() {
     if (filter === 'channel' && c.kind !== 'channel') return false
     if (filter === 'group' && !(c.kind === 'group' || c.kind === 'megagroup')) return false
     if (filter === 'fav' && !c.favorite) return false
+    if (filter === 'mine' && !c.owner) return false
     const term = q.trim().toLowerCase()
     return !term || c.title.toLowerCase().includes(term) || (c.username ?? '').toLowerCase().includes(term)
   })
@@ -150,6 +151,7 @@ export function ChannelsPage() {
           onChange={setFilter}
           options={[
             { value: 'all', label: 'Todos', count: chats.length },
+            { value: 'mine', label: 'Meus', icon: <Crown size={14} />, count: chats.filter((c) => c.owner).length || undefined },
             { value: 'channel', label: 'Canais', icon: <Megaphone size={14} /> },
             { value: 'group', label: 'Grupos', icon: <Users size={14} /> },
             { value: 'fav', label: 'Favoritos', icon: <Star size={14} /> }
@@ -170,7 +172,9 @@ export function ChannelsPage() {
             activeFolder && !liveIds(activeFolder).length
               ? 'Adicione canais e grupos a esta pasta para publicar em todos de uma vez.'
               : chats.length
-                ? 'Ajuste o filtro ou a busca.'
+                ? filter === 'mine'
+                  ? 'Nenhum canal ou grupo criado por esta conta. Se você criou algum agora, sincronize a lista.'
+                  : 'Ajuste o filtro ou a busca.'
                 : 'Você precisa ser admin com permissão de postar em canais, ou membro de grupos.'
           }
           action={
@@ -208,6 +212,11 @@ export function ChannelsPage() {
                 </div>
                 <div className="chat-card__sub">
                   {KIND_LABEL[c.kind]}
+                  {c.owner && (
+                    <span className="chat-card__owner" title="Sua conta é dona deste chat">
+                      <Crown size={11} /> dono
+                    </span>
+                  )}
                   {c.forum && <span className="chat-card__forum">tópicos</span>}
                   {c.username && <> · @{c.username}</>}
                 </div>
