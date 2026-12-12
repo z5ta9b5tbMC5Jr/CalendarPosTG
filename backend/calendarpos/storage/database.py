@@ -187,6 +187,7 @@ MIGRATIONS: list[str] = [
 # ignoram (sempre listam as colunas que usam), então abrir os dados com elas continua funcionando.
 COMPATIBLE_COLUMNS: list[tuple[str, str, str]] = [
     ("chats", "owner", "INTEGER NOT NULL DEFAULT 0"),  # a conta é dona (criadora) do chat
+    ("post_targets", "final_stats", "TEXT"),  # estatísticas salvas logo antes de apagar a mensagem
 ]
 
 

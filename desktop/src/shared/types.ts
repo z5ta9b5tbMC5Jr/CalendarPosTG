@@ -188,6 +188,9 @@ export interface AnalyticsTarget {
   status: TargetStatus
   sentAt: string | null
   available: boolean
+  /** Mensagem já apagada: números finais guardados logo antes da exclusão */
+  archived?: boolean
+  capturedAt?: string | null
   /** null: o destino não conta visualizações (grupos) */
   views: number | null
   forwards: number | null

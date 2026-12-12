@@ -104,3 +104,35 @@ def test_graph_points():
                       "names": {"y0": "Views", "y1": "Shares"}})
     assert _graph_points(raw) == [[1000.0, 5.0], [2000.0, 9.0], [3000.0, 12.0]]
     assert _graph_points("não é json") == []
+
+
+def test_final_stats_survive_deletion(tmp_path):
+    """Antes de apagar, as métricas são guardadas; depois a tela mostra os números finais."""
+    fire = tl.ReactionEmoji("🔥")
+    db, svc, pid, tg = _env(tmp_path, {
+        (-1, 10): _msg(500, 7, [(fire, 3)], replies=2),
+        (-1, 11): _msg(500, 1),
+        (-2, 20): _msg(None, None),
+    })
+    posts = svc.posts
+    canal = next(t for t in posts.target_rows(pid) if t["chat_id"] == -1)
+    saved = asyncio.run(svc.snapshot(canal))
+    assert saved["views"] == 500 and saved["forwards"] == 8 and saved["reactions"] == 3
+    posts.save_target_stats(canal["id"], saved)
+    posts.mark_target_deleted(canal["id"])
+    tg.messages.clear()  # no Telegram a mensagem não existe mais
+
+    data = asyncio.run(svc.overview(pid, refresh=True))
+    row = next(t for t in data["targets"] if t["chatId"] == -1)
+    assert row["available"] and row["archived"] and row["capturedAt"]
+    assert row["views"] == 500 and row["replies"] == 2
+    assert data["totals"]["views"] == 500 and data["totals"]["reactions"] == 3
+    assert data["reactions"][0]["emoji"] == "🔥"
+    db.close()
+
+
+def test_snapshot_failure_returns_none(tmp_path):
+    db, svc, pid, _ = _env(tmp_path, {})  # mensagens já sumiram
+    canal = next(t for t in svc.posts.target_rows(pid) if t["chat_id"] == -1)
+    assert asyncio.run(svc.snapshot(canal)) is None
+    db.close()

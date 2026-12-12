@@ -81,6 +81,7 @@ class Context:
         self.scheduler = Scheduler(
             self.posts, self.media_repo, self.media, self.telegram, self.activity, self.settings, emit
         )
+        self.scheduler.snapshot = self.analytics.snapshot
         self.post_service = PostService(
             self.posts,
             self.chats,

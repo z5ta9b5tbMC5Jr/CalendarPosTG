@@ -72,7 +72,7 @@ export function PostStatsHost() {
       const d = await rpc('posts.analytics', { id: post.id, refresh })
       setData(d)
       // Abre o detalhe do primeiro canal publicado (é onde há gráfico)
-      setSelected((cur) => cur ?? d.targets.find((x) => x.available && x.kind === 'channel')?.chatId ?? null)
+      setSelected((cur) => cur ?? d.targets.find((x) => x.available && !x.archived && x.kind === 'channel')?.chatId ?? null)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -165,7 +165,7 @@ export function PostStatsHost() {
                   </div>
                   {data.targets.map((x) => (
                     <TargetRow key={x.chatId} t={x} active={selected === x.chatId} onClick={() => setSelected(selected === x.chatId ? null : x.chatId)}>
-                      {selected === x.chatId && <Detail postId={post.id} target={x} />}
+                      {selected === x.chatId && !x.archived && <Detail postId={post.id} target={x} />}
                     </TargetRow>
                   ))}
                 </div>
@@ -186,22 +186,30 @@ export function PostStatsHost() {
   )
 }
 
-function TargetRow({ t, active, onClick, children }: { t: AnalyticsTarget; active: boolean; onClick: () => void; children?: React.ReactNode }) {
+function TargetRow({ t: row, active, onClick, children }: { t: AnalyticsTarget; active: boolean; onClick: () => void; children?: React.ReactNode }) {
   return (
-    <div className={clsx('post-stats__target', active && 'is-open', !t.available && 'is-off')}>
-      <button type="button" className="post-stats__row" role="row" onClick={onClick} disabled={!t.available}>
+    <div className={clsx('post-stats__target', active && 'is-open', !row.available && 'is-off')}>
+      <button type="button" className="post-stats__row" role="row" onClick={onClick} disabled={!row.available || row.archived}>
         <span className="grow post-stats__chat">
-          <ChatAvatar id={t.chatId} title={t.chatTitle} kind={t.kind ?? 'channel'} size={26} />
+          <ChatAvatar id={row.chatId} title={row.chatTitle} kind={row.kind ?? 'channel'} size={26} />
           <span className="truncate">
-            {t.chatTitle}
-            <small>{t.available ? (t.sentAt ? friendlyDateTime(t.sentAt) : '') : t.error}</small>
+            {row.chatTitle}
+            <small>
+              {row.archived
+                ? t('Apagado · números finais de {date}', { date: row.capturedAt ? friendlyDateTime(row.capturedAt) : '—' })
+                : row.available
+                  ? row.sentAt
+                    ? friendlyDateTime(row.sentAt)
+                    : ''
+                  : row.error}
+            </small>
           </span>
         </span>
-        <span>{num(t.views)}</span>
-        <span>{num(t.forwards)}</span>
-        <span>{t.available ? num(t.reactions) : '—'}</span>
-        <span>{num(t.replies)}</span>
-        <span className="post-stats__chev">{t.available && <ChevronRight size={15} />}</span>
+        <span>{num(row.views)}</span>
+        <span>{num(row.forwards)}</span>
+        <span>{row.available ? num(row.reactions) : '—'}</span>
+        <span>{num(row.replies)}</span>
+        <span className="post-stats__chev">{row.available && !row.archived && <ChevronRight size={15} />}</span>
       </button>
       {children}
     </div>

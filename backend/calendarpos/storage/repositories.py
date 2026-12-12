@@ -791,6 +791,10 @@ class PostsRepo:
             "UPDATE post_targets SET status=?, error=NULL, deleted_at=? WHERE id=?", (T_DELETED, now_iso(), target_id)
         )
 
+    def save_target_stats(self, target_id: int, stats: dict[str, Any]) -> None:
+        """Guarda as métricas finais do destino (lidas logo antes de apagar a mensagem)."""
+        self.db.execute("UPDATE post_targets SET final_stats=? WHERE id=?", (json.dumps(stats), target_id))
+
     def mark_target_delete_failed(self, target_id: int, error: str) -> None:
         self.db.execute(
             "UPDATE post_targets SET status=?, error=? WHERE id=?", (T_DELETE_FAILED, error[:500], target_id)

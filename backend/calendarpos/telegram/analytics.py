@@ -28,6 +28,7 @@ from telethon.tl import types as tl
 from ..i18n import _
 from ..rpc.errors import RpcError
 from ..storage.repositories import T_DELETE_FAILED, T_SENT, ChatsRepo, PostsRepo
+from ..timeutil import now_iso
 from .errors import translate
 
 if TYPE_CHECKING:
@@ -40,6 +41,7 @@ FULL_TTL = 600  # s — permissões de estatística do canal mudam raramente
 CONCURRENCY = 4
 LIVE = (T_SENT, T_DELETE_FAILED)
 MAX_POINTS = 400
+SNAPSHOT_TIMEOUT = 20  # s — leitura das métricas finais antes de apagar
 
 
 def _reaction_key(r: Any) -> dict[str, Any] | None:
@@ -71,6 +73,32 @@ def _graph_points(graph_json: str) -> list[list[float]]:
     return pts
 
 
+def _final_stats(t: Any) -> dict[str, Any] | None:
+    raw = t["final_stats"] if "final_stats" in t.keys() else None
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _archived(base: dict[str, Any], saved: dict[str, Any]) -> dict[str, Any]:
+    """Destino já apagado: mostra as métricas finais guardadas antes da exclusão."""
+    base.update(
+        available=True,
+        archived=True,
+        capturedAt=saved.get("capturedAt"),
+        views=saved.get("views"),
+        forwards=saved.get("forwards"),
+        replies=saved.get("replies"),
+        reactions=int(saved.get("reactions") or 0),
+        _reactions=[dict(r) for r in saved.get("reactionList") or []],
+    )
+    return base
+
+
 class PostAnalyticsService:
     def __init__(self, telegram: TelegramService, posts: PostsRepo, chats: ChatsRepo) -> None:
         self.telegram = telegram
@@ -94,9 +122,9 @@ class PostAnalyticsService:
         hit = self._cache.get(post_id)
         if hit and not refresh and time.monotonic() - hit[0] < CACHE_TTL:
             return hit[1]
-        self.telegram._require_ready()
-
         targets = [t for t in self.posts.target_rows(post_id) if t["message_ids"] and t["message_ids"] != "[]"]
+        if any(t["status"] in LIVE for t in targets):
+            self.telegram._require_ready()
         results = await asyncio.gather(*(self._target(t) for t in targets))
 
         totals = {"views": 0, "forwards": 0, "reactions": 0, "replies": 0}
@@ -144,9 +172,14 @@ class PostAnalyticsService:
             "replies": None,
             "reactions": 0,
             "error": None,
+            "archived": False,
+            "capturedAt": None,
             "_reactions": [],
         }
+        saved = _final_stats(t)
         if t["status"] not in LIVE:
+            if saved:
+                return _archived(base, saved)
             deleted = t["status"] == "deleted"
             base["error"] = _("Post apagado deste destino.") if deleted else _("Não publicado neste destino.")
             return base
@@ -163,6 +196,8 @@ class PostAnalyticsService:
             return base
         msgs = [m for m in (msgs if isinstance(msgs, list) else [msgs]) if m is not None]
         if not msgs:
+            if saved:
+                return _archived(base, saved)
             base["error"] = _("A mensagem não existe mais (foi apagada no Telegram).")
             return base
         # Álbum: cada imagem é uma mensagem. Visualizações são iguais; o resto é somado.
@@ -183,6 +218,25 @@ class PostAnalyticsService:
             _reactions=reacts,
         )
         return base
+
+    async def snapshot(self, target: Any) -> dict[str, Any] | None:
+        """Lê as métricas atuais de um destino para guardar antes de apagar a mensagem."""
+        try:
+            r = await asyncio.wait_for(self._target(target), timeout=SNAPSHOT_TIMEOUT)
+        except Exception:  # noqa: BLE001 — sem métricas não impede a exclusão
+            log.warning("Não foi possível ler as estatísticas finais do destino %s", target["id"])
+            return None
+        if not r["available"]:
+            return None
+        self._cache.clear()
+        return {
+            "views": r["views"],
+            "forwards": r["forwards"],
+            "replies": r["replies"],
+            "reactions": r["reactions"],
+            "reactionList": r["_reactions"],
+            "capturedAt": now_iso(),
+        }
 
     # ----------------------------------------------------------------- detalhes
     async def detail(self, post_id: int, chat_id: int, refresh: bool = False) -> dict[str, Any]:

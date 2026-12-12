@@ -236,3 +236,27 @@ def test_migration_v3_copies_post_times_to_targets(tmp_path):
     assert row["delete_at"] == "2027-01-02T10:00:00Z"
     assert list((tmp_path / "backups").glob("calendarpos-v2-*.db"))  # backup antes de migrar
     db.close()
+
+
+def test_final_stats_are_saved_before_deleting(env):
+    order: list[str] = []
+
+    async def snap(t):
+        order.append("snapshot")
+        return {"views": 42, "forwards": 1, "replies": 0, "reactions": 0, "reactionList": [], "capturedAt": iso()}
+
+    original = env["tg"].delete_messages
+
+    async def delete(chat_id, ids):
+        order.append("delete")
+        await original(chat_id, ids)
+
+    env["tg"].delete_messages = delete
+    env["sched"].snapshot = snap
+    post = env["svc"].create(payload(sendAt=iso(minutes=-1), deleteAt=iso(hours=1)))
+    tick(env)
+    env["db"].execute("UPDATE post_targets SET delete_at=?", (iso(minutes=-1),))
+    tick(env)
+    rows = env["posts"].target_rows(post["id"])
+    assert order[:2] == ["snapshot", "delete"]
+    assert all(r["status"] == "deleted" and '"views": 42' in r["final_stats"] for r in rows)

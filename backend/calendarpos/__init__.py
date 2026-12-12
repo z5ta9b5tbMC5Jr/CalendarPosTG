@@ -5,7 +5,7 @@ Desenvolvido por: Bypass-dev
 Licença MIT — https://github.com/z5ta9b5tbMC5Jr/CalendarPosTG
 """
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 __author__ = "Bypass-dev"
 __license__ = "MIT"
 

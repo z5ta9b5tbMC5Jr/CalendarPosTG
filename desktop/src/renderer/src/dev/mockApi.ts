@@ -59,10 +59,10 @@ function post(status: PostStatus, sendOffset: number, source: string, targets: n
       id: id * 10 + i,
       chatId: cid,
       chatTitle: chats.find((c) => c.id === cid)!.title,
-      status: status === 'sent' ? 'sent' : status === 'failed' ? 'failed' : 'pending',
-      messageIds: status === 'sent' ? [id * 100 + i] : [],
+      status: status === 'sent' ? 'sent' : status === 'deleted' ? 'deleted' : status === 'failed' ? 'failed' : 'pending',
+      messageIds: status === 'sent' || status === 'deleted' ? [id * 100 + i] : [],
       error: status === 'failed' ? 'É preciso ser administrador com permissão de postar.' : null,
-      sentAt: status === 'sent' ? iso(sendOffset) : null,
+      sentAt: status === 'sent' || status === 'deleted' ? iso(sendOffset) : null,
       deletedAt: null,
       sendAt: (extra.sendAt as string | undefined) ?? iso(sendOffset),
       deleteAt: (extra.deleteAt as string | null | undefined) ?? null,
@@ -245,9 +245,12 @@ function handle(method: string, p: Record<string, unknown>): unknown {
       const post = posts.find((x) => x.id === (p as { id: number }).id)
       const targets = (post?.targets ?? []).map((t, i) => {
         const chat = chats.find((c) => c.id === t.chatId)
-        const live = t.status === 'sent' || t.status === 'delete_failed'
+        // Destino apagado: mostra os números finais guardados antes da exclusão
+        const archived = t.status === 'deleted'
+        const live = t.status === 'sent' || t.status === 'delete_failed' || archived
         const isChannel = chat?.kind === 'channel'
         return {
+          archived, capturedAt: archived ? (t.sentAt ?? new Date().toISOString()) : null,
           chatId: t.chatId, chatTitle: t.chatTitle, kind: chat?.kind ?? null, messageId: 100 + i, status: t.status, sentAt: t.sentAt,
           available: live, views: live && isChannel ? 1330 - i * 410 : null, forwards: live ? 12 - i * 4 : null,
           replies: live ? 6 - i : null, reactions: live ? 41 - i * 15 : 0, error: live ? null : 'Post apagado deste destino.'

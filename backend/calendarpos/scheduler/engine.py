@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
@@ -76,6 +76,8 @@ class Scheduler:
         self._work = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
         self._last_reconnect = 0.0
+        # Lê as métricas de um destino antes de apagá-lo (definido pelo app; opcional)
+        self.snapshot: Callable[[Any], Awaitable[dict[str, Any] | None]] | None = None
 
     # ----------------------------------------------------------------- ciclo
     def start(self) -> None:
@@ -322,6 +324,14 @@ class Scheduler:
             await self._delete(post_id, automatic=False)
         return self.posts.get(post_id)  # type: ignore[return-value]
 
+    async def _save_final_stats(self, target: Any) -> None:
+        """Guarda as estatísticas finais do destino: depois de apagada, a mensagem não tem mais métricas."""
+        if self.snapshot is None:
+            return
+        stats = await self.snapshot(target)
+        if stats is not None:
+            self.posts.save_target_stats(target["id"], stats)
+
     async def _delete(self, post_id: int, automatic: bool) -> None:
         """Apaga as mensagens publicadas.
 
@@ -344,6 +354,7 @@ class Scheduler:
             if not ids:
                 self.posts.mark_target_deleted(t["id"])
                 continue
+            await self._save_final_stats(t)
             try:
                 await self.telegram.delete_messages(t["chat_id"], ids)
                 self.posts.mark_target_deleted(t["id"])

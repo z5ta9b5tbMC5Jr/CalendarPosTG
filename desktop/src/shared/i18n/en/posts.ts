@@ -5,6 +5,7 @@
 
 /** Inglês — posts. Chave = texto original em português (com as mesmas {variáveis}). */
 const en: Record<string, string> = {
+  'Apagado · números finais de {date}': 'Deleted · final numbers from {date}',
   // ------------------------------------------------------------ status
   Agendado: 'Scheduled',
   Enviando: 'Sending',
