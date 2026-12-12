@@ -9,6 +9,7 @@
  * Desenvolvido por: Bypass-dev
  */
 import { app, BrowserWindow, Menu, Notification, nativeTheme, type Tray } from 'electron'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/meta'
 import { FORWARDED_EVENTS, IPC } from '@shared/rpc'
@@ -42,7 +43,9 @@ if (!app.requestSingleInstanceLock()) {
   let updater: Updater | null = null
   let quitting = false
   let settings: Partial<Settings> = { closeToTray: true }
-  const startHidden = process.argv.includes('--hidden')
+  // Abre na bandeja: ao ligar o computador (--hidden) ou ao voltar de uma atualização silenciosa
+  const relaunchMarker = join(app.getPath('userData'), 'relaunch-hidden')
+  const startHidden = process.argv.includes('--hidden') || consumeMarker(relaunchMarker)
 
   const showWindow = (): void => {
     if (!mainWindow) return
@@ -95,7 +98,9 @@ if (!app.requestSingleInstanceLock()) {
           showWindow()
           sendToRenderer('ui.navigate', { page: 'settings' })
         }),
-      beforeInstall: () => {
+      canInstallSilently: () => settings.autoUpdate !== false && !mainWindow?.isVisible(),
+      beforeInstall: (silent) => {
+        if (silent) writeMarker(relaunchMarker)
         quitting = true
         tray?.destroy()
       }
@@ -122,6 +127,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!quitting && settings.closeToTray) {
         e.preventDefault()
         mainWindow?.hide()
+        updater?.installSilentlyIfIdle()
       }
     })
     mainWindow.on('closed', () => (mainWindow = null))
@@ -189,4 +195,23 @@ if (!app.requestSingleInstanceLock()) {
     if (BrowserWindow.getAllWindows().length === 0 && backend) mainWindow = createMainWindow(false)
     else showWindow()
   })
+}
+
+/** Marca "reabrir na bandeja" para depois da atualização silenciosa (lida uma vez só) */
+function consumeMarker(path: string): boolean {
+  if (!existsSync(path)) return false
+  try {
+    rmSync(path, { force: true })
+  } catch {
+    /* sem problema */
+  }
+  return true
+}
+
+function writeMarker(path: string): void {
+  try {
+    writeFileSync(path, String(Date.now()))
+  } catch {
+    /* sem a marca o app só reabre visível */
+  }
 }

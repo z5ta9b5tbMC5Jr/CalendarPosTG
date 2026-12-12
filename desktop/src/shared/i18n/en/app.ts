@@ -109,7 +109,8 @@ const en: Record<string, string> = {
   'Manter na bandeja ao fechar': 'Keep in system tray when closed',
   'O agendador continua rodando em segundo plano (recomendado)': 'The scheduler keeps running in the background (recommended)',
   'Iniciar com o sistema': 'Launch at startup',
-  'Abre minimizado na bandeja ao ligar o computador': 'Opens minimized to the system tray when your computer starts',
+  'Abre em silêncio na bandeja ao ligar o computador, para os posts e exclusões saírem na hora certa (recomendado)':
+    'Opens quietly in the system tray when your computer starts, so posts and deletions go out on time (recommended)',
   Notificações: 'Notifications',
   'Avisa quando posts são publicados, apagados ou falham': 'Lets you know when posts are published, deleted or fail',
   Agendador: 'Scheduler',
@@ -318,9 +319,10 @@ const en: Record<string, string> = {
   'Ver novidades desta versão': 'See what’s new in this version',
   'Baixar agora': 'Download now',
   'O app avisa quando houver versão nova.': 'The app will let you know when a new version is out.',
+  'Atualizar automaticamente': 'Update automatically',
   'Baixar atualizações automaticamente': 'Download updates automatically',
-  'A instalação só acontece quando você escolher ou ao fechar o app — nunca no meio do uso':
-    'Installation only happens when you choose or when you close the app — never while you’re using it',
+  'Com o app na bandeja, a nova versão é instalada em silêncio e ele volta sozinho, já atualizado. Nunca no meio do uso nem de um envio':
+    "With the app in the tray, new versions install quietly and it comes back on its own, already updated. Never while you're using it or mid-send",
   'Atualizar não mexe nos seus dados: conta, posts agendados e rascunhos ficam guardados fora da pasta do programa.':
     'Updating doesn’t touch your data: your account, scheduled posts and drafts are stored outside the program folder.',
 

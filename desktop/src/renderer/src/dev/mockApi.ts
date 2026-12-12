@@ -194,7 +194,7 @@ let settings: Settings = {
   accent: 'violet',
   confirmLevel: 'triple',
   closeToTray: true,
-  launchAtStartup: false,
+  launchAtStartup: true,
   notifications: true,
   missedGraceMinutes: 60,
   defaultSilent: false,

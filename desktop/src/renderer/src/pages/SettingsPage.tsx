@@ -168,7 +168,7 @@ export function SettingsPage() {
         <Card className="settings__card">
           <Section title={<><Bell size={16} /> {t('Comportamento')}</>}>
             <Switch checked={settings.closeToTray} onChange={(v) => set('closeToTray', v)} label={t('Manter na bandeja ao fechar')} description={t('O agendador continua rodando em segundo plano (recomendado)')} />
-            <Switch checked={settings.launchAtStartup} onChange={(v) => set('launchAtStartup', v)} label={t('Iniciar com o sistema')} description={t('Abre minimizado na bandeja ao ligar o computador')} />
+            <Switch checked={settings.launchAtStartup} onChange={(v) => set('launchAtStartup', v)} label={t('Iniciar com o sistema')} description={t('Abre em silêncio na bandeja ao ligar o computador, para os posts e exclusões saírem na hora certa (recomendado)')} />
             <Switch checked={settings.notifications} onChange={(v) => set('notifications', v)} label={t('Notificações')} description={t('Avisa quando posts são publicados, apagados ou falham')} />
           </Section>
         </Card>

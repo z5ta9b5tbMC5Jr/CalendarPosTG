@@ -42,7 +42,7 @@ SETTINGS_SCHEMA: dict[str, tuple[Any, Any]] = {
     "accent": ("violet", ("violet", "blue", "emerald", "rose", "amber", "cyan")),
     "confirmLevel": ("triple", ("single", "double", "triple")),
     "closeToTray": (True, bool),
-    "launchAtStartup": (False, bool),
+    "launchAtStartup": (True, bool),
     "notifications": (True, bool),
     "missedGraceMinutes": (60, (1, 24 * 60)),
     "defaultSilent": (False, bool),

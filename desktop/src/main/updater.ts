@@ -30,6 +30,7 @@ const { autoUpdater } = electronUpdater
 
 const FIRST_CHECK_DELAY = 20_000
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000 // 6 horas
+const IDLE_INSTALL_INTERVAL = 10 * 60 * 1000 // tenta a instalação silenciosa a cada 10 min
 
 export interface UpdaterDeps {
   backend: BackendProcess
@@ -38,7 +39,9 @@ export interface UpdaterDeps {
   onStatus: (status: UpdateStatus) => void
   notify: (title: string, body: string) => void
   /** Chamado logo antes de fechar para instalar (desliga o "fechar para a bandeja") */
-  beforeInstall: () => void
+  beforeInstall: (silent: boolean) => void
+  /** Pode instalar sem incomodar? (janela oculta na bandeja e atualização automática ligada) */
+  canInstallSilently: () => boolean
 }
 
 /** Modo de dev: não consulta nada (a versão do package.json não é uma versão publicada). */
@@ -151,6 +154,7 @@ export class Updater {
     if (!this.installManual) this.setupAuto()
     setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
     this.timer = setInterval(() => void this.check(), CHECK_INTERVAL)
+    setInterval(() => this.installSilentlyIfIdle(), IDLE_INSTALL_INTERVAL)
   }
 
   private setupAuto(): void {
@@ -191,6 +195,8 @@ export class Updater {
     )
     autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
       this.set({ state: 'downloaded', percent: 100, version: info.version })
+      // Em segundo plano (app na bandeja): instala em silêncio e reabre na bandeja
+      if (this.installSilentlyIfIdle()) return
       this.deps.notify(
         t('Atualização {version} pronta', { version: info.version }),
         t('Será instalada ao reiniciar o CalendarPosTG. Seus posts, rascunhos e sua conta continuam intactos.')
@@ -275,8 +281,19 @@ export class Updater {
     return this.status
   }
 
+  /**
+   * Atualização silenciosa: com a atualização baixada e o app fora de vista (na bandeja),
+   * instala sem perguntar e o app volta sozinho para a bandeja, já na versão nova.
+   * Chamado quando o download termina, quando a janela é escondida e periodicamente.
+   */
+  installSilentlyIfIdle(): boolean {
+    if (this.status.manual || this.status.state !== 'downloaded' || !this.deps.canInstallSilently()) return false
+    void this.install(true)
+    return true
+  }
+
   /** Encerra tudo com segurança e instala. Nunca interrompe um envio em andamento. */
-  async install(): Promise<UpdateStatus> {
+  async install(silent = false): Promise<UpdateStatus> {
     if (this.status.manual || this.status.state !== 'downloaded') return this.status
     this.set({ state: 'installing' })
     try {
@@ -289,7 +306,7 @@ export class Updater {
     await this.deps.backend.stop()
     // 3) Fecha o app e roda o instalador em silêncio (sem assistente, mantém a pasta de
     //    instalação e os atalhos); o app reabre sozinho ao final
-    this.deps.beforeInstall()
+    this.deps.beforeInstall(silent)
     setImmediate(() => autoUpdater.quitAndInstall(true, true))
     return this.status
   }

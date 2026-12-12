@@ -167,8 +167,8 @@ export function UpdatesCard({
         disabled={status?.manual}
         checked={settings.autoUpdate}
         onChange={(v) => set('autoUpdate', v)}
-        label={t('Baixar atualizações automaticamente')}
-        description={t('A instalação só acontece quando você escolher ou ao fechar o app — nunca no meio do uso')}
+        label={t('Atualizar automaticamente')}
+        description={t('Com o app na bandeja, a nova versão é instalada em silêncio e ele volta sozinho, já atualizado. Nunca no meio do uso nem de um envio')}
       />
 
       <p className="update-safety">
