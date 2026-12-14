@@ -5,7 +5,7 @@
 
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarClock, Crown, FolderPen, FolderPlus, Folders, Megaphone, PenSquare, Radio, RefreshCw, Search, Send, Star, Users } from 'lucide-react'
+import { CalendarClock, Crown, FolderPen, FolderPlus, Folders, Link2, Megaphone, PenSquare, Radio, RefreshCw, Search, Send, Star, Users } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import type { Chat, Folder } from '@shared/types'
 import { ChatScheduleModal } from '@/components/chats/ChatScheduleModal'
@@ -149,6 +149,7 @@ export function ChannelsPage() {
             <span className="folder-dot" />
             {f.emoji && <span>{f.emoji}</span>}
             <span className="truncate">{f.name}</span>
+            {f.shareKey && <Link2 size={12} className="folder-tab__shared" aria-label={t('Compartilhada com outras contas')} />}
             <span className="folder-tab__count">{liveIds(f).length}</span>
           </button>
         ))}

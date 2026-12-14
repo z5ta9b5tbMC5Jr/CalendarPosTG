@@ -188,6 +188,7 @@ MIGRATIONS: list[str] = [
 COMPATIBLE_COLUMNS: list[tuple[str, str, str]] = [
     ("chats", "owner", "INTEGER NOT NULL DEFAULT 0"),  # a conta é dona (criadora) do chat
     ("post_targets", "final_stats", "TEXT"),  # estatísticas salvas logo antes de apagar a mensagem
+    ("folders", "share_key", "TEXT"),  # pastas compartilhadas entre as contas do app têm a mesma chave
 ]
 
 

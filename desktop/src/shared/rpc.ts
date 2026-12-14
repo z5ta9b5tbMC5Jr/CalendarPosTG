@@ -25,6 +25,7 @@ import type {
   DraftInput,
   Folder,
   FolderInput,
+  FolderShareInfo,
   ForumTopic,
   MediaItem,
   Post,
@@ -111,6 +112,9 @@ export interface RpcMethods {
   'folders.setMember': { params: { folderId: number; chatId: number; member: boolean }; result: Folder }
   'folders.reorder': { params: { ids: number[] }; result: Folder[] }
   'folders.remove': { params: { id: number }; result: boolean }
+  'folders.shareInfo': { params: { id: number }; result: FolderShareInfo }
+  'folders.share': { params: { id: number; accounts: number[] }; result: { folder: Folder; accounts: { id: number; added: number; missing: number }[] } }
+  'folders.unshare': { params: { id: number }; result: Folder }
   'posts.stats': { params: void; result: Stats }
 
   'media.thumb': { params: { id: string }; result: string | null }
@@ -180,6 +184,9 @@ export const RENDERER_METHODS: ReadonlySet<string> = new Set<RpcMethod>([
   'folders.setMember',
   'folders.reorder',
   'folders.remove',
+  'folders.shareInfo',
+  'folders.share',
+  'folders.unshare',
   'media.thumb',
   'media.clone',
   'media.discard',
@@ -199,6 +206,8 @@ export interface BackendEvents {
   'notify': { title: string; body: string; level: string; postId: number | null }
   'system.ready': { telegram: TelegramStatus }
   'system.error': { message: string }
+  /** Pastas mudaram por fora (pasta compartilhada editada em outra conta) */
+  'folders.changed': null
   /** Gerado pelo próprio main (bandeja/notificações), não pelo backend. */
   'ui.navigate': { page: string; postId?: number }
 }
@@ -212,7 +221,8 @@ export const FORWARDED_EVENTS: ReadonlySet<string> = new Set<BackendEvent>([
   'activity.added',
   'settings.changed',
   'system.ready',
-  'system.error'
+  'system.error',
+  'folders.changed'
 ])
 
 /** Canais IPC (main <-> preload). */

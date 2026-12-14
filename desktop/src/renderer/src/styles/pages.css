@@ -560,3 +560,24 @@
 .views-chart__dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 .views-chart__tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); padding: 6px 10px; border-radius: 8px; background: var(--surface-3); border: 1px solid var(--border); box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.35)); font-size: 12px; white-space: nowrap; pointer-events: none; color: var(--text); }
 .views-chart__tip span { display: block; font-size: 11px; color: var(--text-3); }
+
+/* Compartilhar pasta com outras contas — Desenvolvido por: Bypass-dev */
+.share-folder__how { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+.share-folder__how p { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.share-folder__how ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.share-folder__empty { color: var(--text-3); font-size: 13px; }
+.share-folder__acc { border: 1px solid var(--border); border-radius: 12px; transition: border-color .15s, background .15s; overflow: hidden; }
+.share-folder__acc.is-on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.share-folder__row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; }
+.share-folder__row:disabled { cursor: default; }
+.share-folder__row small { font-size: 12px; }
+.share-folder__linked { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.share-folder__note { display: flex; align-items: flex-start; gap: 6px; margin: 0 12px 10px; font-size: 12px; color: var(--warning); }
+.share-folder__note.muted { color: var(--text-3); }
+.share-folder__missing-btn { display: flex; align-items: center; gap: 6px; margin: 0 12px 10px; padding: 0; background: none; border: 0; color: var(--text-3); font-size: 12px; cursor: pointer; }
+.share-folder__missing-btn:hover { color: var(--text); }
+.share-folder__missing-btn .rot180 { transform: rotate(180deg); }
+.share-folder__missing { margin: -4px 12px 10px; padding: 8px 10px 8px 26px; max-height: 140px; overflow: auto; border-radius: 8px; background: rgba(0,0,0,.18); font-size: 12px; display: grid; gap: 2px; }
+.share-folder .text-danger { color: var(--danger); }
+.text-warn { color: var(--warning); }
+.folder-tab__shared { opacity: .7; }

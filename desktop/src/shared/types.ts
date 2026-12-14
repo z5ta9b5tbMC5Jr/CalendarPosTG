@@ -351,8 +351,33 @@ export interface Folder {
   emoji: string | null
   position: number
   chatIds: number[]
+  /** Pasta compartilhada com outras contas do app (mesma chave em todas) */
+  shareKey: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface FolderShareAccount {
+  id: number
+  user: TgUser | null
+  label: string
+  connected: boolean
+  /** A conta já sincronizou a lista de canais e grupos */
+  synced: boolean
+  /** Destinos da pasta que essa conta também tem */
+  available: number
+  missing: { id: number; title: string }[]
+  missingCount: number
+  shared: boolean
+  /** Já existe uma pasta com o mesmo nome nessa conta: ela passa a ser a compartilhada */
+  replaces: string | null
+}
+
+export interface FolderShareInfo {
+  folderId: number
+  total: number
+  shared: boolean
+  accounts: FolderShareAccount[]
 }
 
 export interface FolderInput {

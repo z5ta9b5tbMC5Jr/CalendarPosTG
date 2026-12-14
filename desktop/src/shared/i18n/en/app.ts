@@ -28,7 +28,8 @@ const en: Record<string, string> = {
   'API Hash deve ter 32 caracteres (0-9, a-f).': 'API Hash must be 32 characters (0-9, a-f).',
   Falha: 'Failed',
   'Bem-vindo ao': 'Welcome to',
-  'Agende publicações nos seus canais e grupos do Telegram usando sua própria conta.': 'Schedule posts to your Telegram channels and groups using your own account.',
+  'Agende publicações nos seus canais e grupos do Telegram usando sua própria conta.':
+    'Schedule posts to your Telegram channels and groups using your own account.',
   'Agende por data e hora': 'Schedule by date and time',
   'Calendário, fila e contagem regressiva': 'Calendar, queue and countdown',
   'Apague automaticamente': 'Auto-delete',
@@ -166,7 +167,8 @@ const en: Record<string, string> = {
   'Nenhum canal ou grupo criado por esta conta. Se você criou algum agora, sincronize a lista.':
     'No channels or groups created by this account. If you just created one, sync the list.',
   'Ajuste o filtro ou a busca.': 'Try a different filter or search.',
-  'Você precisa ser admin com permissão de postar em canais, ou membro de grupos.': 'You need to be an admin with permission to post in channels, or a member of groups.',
+  'Você precisa ser admin com permissão de postar em canais, ou membro de grupos.':
+    'You need to be an admin with permission to post in channels, or a member of groups.',
   'Escolher chats': 'Choose chats',
   'Sincronizar agora': 'Sync now',
   'Remover dos favoritos': 'Remove from Favorites',
@@ -330,7 +332,8 @@ const en: Record<string, string> = {
   'Sair sem salvar?': 'Leave without saving?',
   'Sair do compositor?': 'Leave the composer?',
   'As alterações feitas neste post serão perdidas.': 'Changes to this post will be lost.',
-  'Seu rascunho (texto, destinos e opções) fica salvo e será restaurado ao voltar.': 'Your draft (text, destinations and options) is saved and will be restored when you come back.',
+  'Seu rascunho (texto, destinos e opções) fica salvo e será restaurado ao voltar.':
+    'Your draft (text, destinations and options) is saved and will be restored when you come back.',
   Sair: 'Leave',
   Início: 'Home',
   Calendário: 'Calendar',
@@ -363,7 +366,43 @@ const en: Record<string, string> = {
   'Abrindo {name}…': 'Opening {name}…',
   'Preparando a nova conta…': 'Setting up the new account…',
   'Voltando para a conta principal…': 'Going back to the main account…',
-  'Algo deu errado.': 'Something went wrong.'
+  'Algo deu errado.': 'Something went wrong.',
+  // Pastas compartilhadas
+  Compartilhada: 'Shared',
+  Compartilhar: 'Share',
+  'Não foi possível compartilhar': "Couldn't share",
+  'Compartilhamento desfeito': 'Sharing stopped',
+  'Cada conta continua com a sua cópia da pasta, agora independente.': 'Each account keeps its own copy of the folder, now independent.',
+  'Não foi possível desfazer': "Couldn't undo",
+  'Compartilhar "{name}"': 'Share "{name}"',
+  'Use a mesma pasta nas suas outras contas, sem montar tudo de novo.': 'Use the same folder in your other accounts without building it again.',
+  'Como funciona': 'How it works',
+  'A pasta aparece nas contas escolhidas e fica ligada: mudar nome, cor, ícone ou destinos em uma conta muda nas outras.':
+    'The folder appears in the chosen accounts and stays linked: changing the name, color, icon or destinations in one account changes it in the others.',
+  'Cada conta só recebe os canais e grupos em que ela também está. O Telegram não deixa publicar onde a conta não participa.':
+    "Each account only gets the channels and groups it's also in. Telegram doesn't allow posting where the account isn't a member.",
+  'Para publicar nos canais, a outra conta também precisa ser administradora com permissão de postar.':
+    'To post in channels, the other account also needs to be an admin with permission to post.',
+  'Os posts não são compartilhados: cada conta agenda os seus.': "Posts aren't shared: each account schedules its own.",
+  'Verificando os destinos de cada conta…': "Checking each account's destinations…",
+  'Conecte outra conta do Telegram em Configurações para compartilhar pastas.': 'Connect another Telegram account in Settings to share folders.',
+  'Parar de compartilhar': 'Stop sharing',
+  'Essa conta ainda não sincronizou os canais e grupos. Abra-a e clique em Sincronizar.':
+    "This account hasn't synced its channels and groups yet. Open it and click Sync.",
+  'Tem {have} de {total} destinos desta pasta': 'Has {have} of {total} destinations in this folder',
+  'Já compartilhada': 'Already shared',
+  'Essa conta já tem uma pasta "{name}". Ela vira a pasta compartilhada e ganha os destinos desta.':
+    'This account already has a "{name}" folder. It becomes the shared folder and gets this one\'s destinations.',
+  'Conta desconectada: a pasta é copiada, mas só publica quando ela voltar a se conectar.':
+    'Account disconnected: the folder is copied, but it only posts once the account reconnects.',
+  'e mais {n}…': 'and {n} more…',
+  'Pasta compartilhada com {n} conta': 'Folder shared with {n} account',
+  'Pasta compartilhada com {n} contas': 'Folder shared with {n} accounts',
+  '{n} destino ficou de fora (a outra conta não participa dele).': "{n} destination was left out (the other account isn't in it).",
+  '{n} destinos ficaram de fora (a outra conta não participa deles).': "{n} destinations were left out (the other account isn't in them).",
+  '{n} destino fica de fora (essa conta não participa)': "{n} destination is left out (this account isn't in it)",
+  '{n} destinos ficam de fora (essa conta não participa)': "{n} destinations are left out (this account isn't in them)",
+  'Compartilhada com outras contas': 'Shared with other accounts'
 }
 
 export default en

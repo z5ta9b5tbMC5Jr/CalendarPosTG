@@ -417,6 +417,7 @@ class FoldersRepo:
             "emoji": row["emoji"],
             "position": row["position"],
             "chatIds": self._chat_ids(row["id"]),
+            "shareKey": row["share_key"] if "share_key" in row.keys() else None,
             "createdAt": row["created_at"],
             "updatedAt": row["updated_at"],
         }
@@ -480,6 +481,17 @@ class FoldersRepo:
 
     def delete(self, folder_id: int) -> None:
         self.db.execute("DELETE FROM folders WHERE id = ?", (folder_id,))
+
+    def by_share_key(self, key: str) -> dict[str, Any] | None:
+        row = self.db.one("SELECT * FROM folders WHERE share_key = ?", (key,))
+        return self.to_dict(row) if row else None
+
+    def by_name(self, name: str) -> dict[str, Any] | None:
+        row = self.db.one("SELECT * FROM folders WHERE name = ? COLLATE NOCASE", (name,))
+        return self.to_dict(row) if row else None
+
+    def set_share_key(self, folder_id: int, key: str | None) -> None:
+        self.db.execute("UPDATE folders SET share_key=? WHERE id=?", (key, folder_id))
 
 
 class ActivityRepo:

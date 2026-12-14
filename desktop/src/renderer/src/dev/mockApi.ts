@@ -123,8 +123,8 @@ const templates: Template[] = [
 // Pastas de demonstração
 let folderSeq = 3
 const folders: Folder[] = [
-  { id: 1, name: 'Canais de vendas', color: 'amber', emoji: '🛒', position: 0, chatIds: [chats[1].id, chats[3].id], createdAt: iso(-9000), updatedAt: iso(-900) },
-  { id: 2, name: 'Comunidades', color: 'emerald', emoji: '💬', position: 1, chatIds: chats.slice(2, 5).map((c) => c.id), createdAt: iso(-9000), updatedAt: iso(-900) }
+  { id: 1, name: 'Canais de vendas', color: 'amber', emoji: '🛒', position: 0, chatIds: [chats[1].id, chats[3].id], shareKey: 'k1', createdAt: iso(-9000), updatedAt: iso(-900) },
+  { id: 2, name: 'Comunidades', color: 'emerald', emoji: '💬', position: 1, chatIds: chats.slice(2, 5).map((c) => c.id), shareKey: null, createdAt: iso(-9000), updatedAt: iso(-900) }
 ]
 
 let draftSeq = 5
@@ -406,7 +406,7 @@ function handle(method: string, p: Record<string, unknown>): unknown {
         Object.assign(existing, { name: input.name, color: input.color, emoji: input.emoji, chatIds: [...new Set(input.chatIds)], updatedAt: now })
         return existing
       }
-      const created: Folder = { id: folderSeq++, name: input.name, color: input.color, emoji: input.emoji, position: folders.length, chatIds: [...new Set(input.chatIds)], createdAt: now, updatedAt: now }
+      const created: Folder = { id: folderSeq++, name: input.name, color: input.color, emoji: input.emoji, position: folders.length, chatIds: [...new Set(input.chatIds)], shareKey: null, createdAt: now, updatedAt: now }
       folders.push(created)
       return created
     }
@@ -418,6 +418,33 @@ function handle(method: string, p: Record<string, unknown>): unknown {
     }
     case 'folders.reorder':
       return folders
+    case 'folders.shareInfo': {
+      const f = folders.find((x) => x.id === p.id)!
+      const others = accounts.filter((a) => !a.active)
+      return delay({
+        folderId: f.id,
+        total: f.chatIds.length,
+        shared: !!f.shareKey,
+        accounts: others.map((a, i) => {
+          const missing = i === 0 ? f.chatIds.slice(-1) : []
+          return {
+            id: a.id, user: a.user, label: a.user?.firstName ?? `Conta ${a.id}`, connected: a.state === 'ready', synced: true,
+            available: f.chatIds.length - missing.length, missingCount: missing.length, shared: !!f.shareKey && i === 0,
+            missing: missing.map((id) => ({ id, title: chats.find((c) => c.id === id)?.title ?? '?' })), replaces: null
+          }
+        })
+      }, 300)
+    }
+    case 'folders.share': {
+      const f = folders.find((x) => x.id === p.id)!
+      f.shareKey = f.shareKey ?? 'k' + f.id
+      return delay({ folder: f, accounts: (p.accounts as number[]).map((id) => ({ id, added: f.chatIds.length, missing: 0 })) }, 400)
+    }
+    case 'folders.unshare': {
+      const f = folders.find((x) => x.id === p.id)!
+      f.shareKey = null
+      return delay(f, 200)
+    }
     case 'folders.remove': {
       const i = folders.findIndex((f) => f.id === p.id)
       if (i >= 0) folders.splice(i, 1)

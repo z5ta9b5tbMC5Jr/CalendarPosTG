@@ -30,6 +30,7 @@ from .scheduler.engine import Scheduler
 from .security.vault import Vault, VaultError
 from .services.activity import ActivityService
 from .services.drafts import DraftService
+from .services.folder_share import FolderSharing
 from .services.folders import FolderService
 from .services.posts import PostService
 from .services.templates import TemplateService
@@ -59,6 +60,7 @@ class Context:
         self, paths: Paths, vault: Vault, emit: Callable[[str, Any], None], settings: SettingsRepo | None = None
     ) -> None:
         self.paths = paths
+        self.emit = emit
         self.db = Database(paths.database)
         # Preferências do app são uma só para todas as contas (ficam na conta principal)
         self.settings = settings or SettingsRepo(self.db)
@@ -144,6 +146,7 @@ class Application:
         self.vault: Vault | None = None
         self.contexts: dict[int, Context] = {}
         self.tables: dict[int, _HandlerTable] = {}
+        self.sharing = FolderSharing(self.contexts, self._label)
         self._stopped = False
         self._register_system()
 
@@ -191,6 +194,7 @@ class Application:
             module.register(table, ctx)  # type: ignore[arg-type]
         self.contexts[slot] = ctx
         self.tables[slot] = table
+        self.sharing.attach(slot, ctx)
         return ctx
 
     def _route(self, method: str) -> Any:
@@ -344,6 +348,23 @@ class Application:
         d.register("system.resume", resume)
         d.register("accounts.list", accounts_list)
         d.register("accounts.add", accounts_add)
+        # ---------------------------------------------------------------- pastas compartilhadas
+        async def folders_share_info(p: dict[str, Any]) -> Any:
+            assert self.registry is not None
+            return self.sharing.info(self.registry.active, v.req_int(p, "id", min_v=1))
+
+        async def folders_share(p: dict[str, Any]) -> Any:
+            assert self.registry is not None
+            accounts = v.int_list(p, "accounts", max_len=MAX_ACCOUNTS)
+            return self.sharing.share(self.registry.active, v.req_int(p, "id", min_v=1), accounts)
+
+        async def folders_unshare(p: dict[str, Any]) -> Any:
+            assert self.registry is not None
+            return self.sharing.unshare(self.registry.active, v.req_int(p, "id", min_v=1))
+
+        d.register("folders.shareInfo", folders_share_info)
+        d.register("folders.share", folders_share)
+        d.register("folders.unshare", folders_unshare)
         d.register("accounts.switch", accounts_switch)
         d.register("accounts.remove", accounts_remove)
 

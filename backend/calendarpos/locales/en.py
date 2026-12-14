@@ -217,4 +217,8 @@ EN: dict[str, str] = {
     "Dados do canal incompletos. Atualize a lista de canais.": "Incomplete channel data. Refresh the channel list.",
     "Solicite o código primeiro.": "Request the code first.",
     "Sem título": "Untitled",
+    # Pastas compartilhadas
+    "Escolha pelo menos uma conta.": "Choose at least one account.",
+    "Conta": "Account",
+    "A conta {name} já tem o limite de {max} pastas.": "The account {name} already has the limit of {max} folders.",
 }
