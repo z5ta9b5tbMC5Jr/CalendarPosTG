@@ -19,7 +19,9 @@
  * - Nada reinicia sozinho no meio do uso: o usuário escolhe "Reiniciar e atualizar",
  *   ou a atualização é aplicada quando o app for encerrado.
  */
-import { app, net } from 'electron'
+import { appendFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app, net, powerMonitor } from 'electron'
 import electronUpdater, { type ProgressInfo, type UpdateInfo } from 'electron-updater'
 import { RELEASES_URL, REPO_NAME, REPO_OWNER } from '@shared/meta'
 import type { UpdateStatus } from '@shared/types'
@@ -30,6 +32,10 @@ const { autoUpdater } = electronUpdater
 
 const FIRST_CHECK_DELAY = 20_000
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000 // 6 horas
+// Sem internet (ex.: logo ao ligar o PC): tenta de novo em 1, 3, 10 e 30 minutos, sem esperar 6 horas
+const NETWORK_RETRY = [60_000, 3 * 60_000, 10 * 60_000, 30 * 60_000]
+// Só mostra "sem conexão" depois de algumas falhas seguidas (uma rede que demora a subir não é erro)
+const NETWORK_FAILURES_BEFORE_WARNING = 3
 const IDLE_INSTALL_INTERVAL = 10 * 60 * 1000 // tenta a instalação silenciosa a cada 10 min
 
 export interface UpdaterDeps {
@@ -118,6 +124,8 @@ function notesToText(notes: UpdateInfo['releaseNotes']): string | null {
 export class Updater {
   private status: UpdateStatus
   private timer: ReturnType<typeof setInterval> | null = null
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
+  private networkFailures = 0
   /** Instalação que nunca se atualiza sozinha (portátil, .deb, macOS). Fixo desde a abertura. */
   private readonly installManual: boolean
 
@@ -154,6 +162,10 @@ export class Updater {
     if (!this.installManual) this.setupAuto()
     setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
     this.timer = setInterval(() => void this.check(), CHECK_INTERVAL)
+    // Ao voltar da suspensão/desbloquear, a rede volta depois de alguns segundos: verifica de novo
+    const soon = (): void => void setTimeout(() => void this.check(), FIRST_CHECK_DELAY)
+    powerMonitor.on('resume', soon)
+    powerMonitor.on('unlock-screen', soon)
     setInterval(() => this.installSilentlyIfIdle(), IDLE_INSTALL_INTERVAL)
   }
 
@@ -164,17 +176,23 @@ export class Updater {
     autoUpdater.allowPrerelease = false
     autoUpdater.allowDowngrade = false
     autoUpdater.logger = {
-      info: (m: unknown) => console.log('[updater]', m),
+      info: (m: unknown) => {
+        console.log('[updater]', m)
+        logUpdater(String(m))
+      },
       warn: (m: unknown) => console.warn('[updater]', m),
       error: (m: unknown) => console.error('[updater]', m),
       debug: () => undefined
     }
 
     autoUpdater.on('checking-for-update', () => this.set({ state: 'checking', error: null }))
-    autoUpdater.on('update-not-available', () =>
+    autoUpdater.on('update-not-available', () => {
+      this.ok()
       this.set({ state: 'not-available', checkedAt: new Date().toISOString(), version: null })
-    )
+    })
     autoUpdater.on('update-available', (info: UpdateInfo) => {
+      this.ok()
+      logUpdater(`versão ${info.version} disponível`)
       this.set({
         state: 'available',
         checkedAt: new Date().toISOString(),
@@ -205,9 +223,9 @@ export class Updater {
     autoUpdater.on('error', (err: Error) => {
       console.error('[updater] erro:', err)
       if (this.status.state === 'installing') return
-      this.set({ state: 'error', error: friendlyError(err) })
+      this.fail(err)
       // Mesmo que a atualização automática falhe, ainda avisa se houver versão nova
-      void this.checkManual(true)
+      if (!isNetworkError(err)) void this.checkManual(true)
     })
   }
 
@@ -220,6 +238,7 @@ export class Updater {
     try {
       const rel = await fetchLatestRelease()
       const checkedAt = new Date().toISOString()
+      this.ok()
       if (rel && isNewer(rel.tag_name, this.status.currentVersion)) {
         const version = rel.tag_name.replace(/^v/i, '')
         const already = this.status.version === version && this.status.state === 'available'
@@ -243,8 +262,34 @@ export class Updater {
         this.set({ state: 'not-available', checkedAt, version: null, releaseUrl: null })
       }
     } catch (err) {
-      if (!fallback) this.set({ state: 'error', error: friendlyError(err) })
+      if (!fallback) this.fail(err)
     }
+  }
+
+  /**
+   * Erro ao verificar/baixar. Falta de rede é tratada como passageira: tenta de novo logo e só
+   * avisa o usuário depois de algumas falhas seguidas.
+   */
+  private fail(err: unknown): void {
+    logUpdater(`erro: ${err instanceof Error ? err.stack ?? err.message : String(err)}`)
+    if (isNetworkError(err)) {
+      this.networkFailures++
+      const delay = NETWORK_RETRY[Math.min(this.networkFailures - 1, NETWORK_RETRY.length - 1)]
+      if (this.retryTimer) clearTimeout(this.retryTimer)
+      this.retryTimer = setTimeout(() => void this.check(), delay)
+      if (this.networkFailures < NETWORK_FAILURES_BEFORE_WARNING) {
+        this.set({ state: 'idle', error: null })
+        return
+      }
+    }
+    this.set({ state: 'error', error: friendlyError(err) })
+  }
+
+  /** Verificação deu certo: zera as falhas de rede */
+  private ok(): void {
+    this.networkFailures = 0
+    if (this.retryTimer) clearTimeout(this.retryTimer)
+    this.retryTimer = null
   }
 
   stop(): void {
@@ -263,7 +308,7 @@ export class Updater {
     try {
       await autoUpdater.checkForUpdates()
     } catch (err) {
-      this.set({ state: 'error', error: friendlyError(err) })
+      this.fail(err)
     }
     return this.status
   }
@@ -276,7 +321,7 @@ export class Updater {
     try {
       await autoUpdater.downloadUpdate()
     } catch (err) {
-      this.set({ state: 'error', error: friendlyError(err) })
+      this.fail(err)
     }
     return this.status
   }
@@ -312,9 +357,32 @@ export class Updater {
   }
 }
 
+const NETWORK_RE = /ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|socket hang up|net::/i
+
+function isNetworkError(err: unknown): boolean {
+  return NETWORK_RE.test(err instanceof Error ? err.message : String(err))
+}
+
+/** Registro do atualizador em data/logs/updater.log (para diagnosticar; fica pequeno) */
+function logUpdater(line: string): void {
+  try {
+    const dir = join(app.getPath('userData'), 'data', 'logs')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'updater.log')
+    try {
+      if (statSync(file).size > 512 * 1024) writeFileSync(file, '')
+    } catch {
+      /* arquivo ainda não existe */
+    }
+    appendFileSync(file, `${new Date().toISOString()} ${line}\n`)
+  } catch {
+    /* registro é opcional */
+  }
+}
+
 function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
-  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|net::/i.test(msg)) {
+  if (NETWORK_RE.test(msg)) {
     return t('Sem conexão com o GitHub. Tentaremos de novo mais tarde.')
   }
   if (/404|Cannot find latest/i.test(msg)) return t('Nenhuma versão publicada encontrada ainda.')
