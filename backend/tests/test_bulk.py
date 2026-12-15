@@ -49,8 +49,18 @@ def env(tmp_path):
     db.close()
 
 
+_BASE = {"now": utcnow().replace(microsecond=0)}
+
+
+@pytest.fixture(autouse=True)
+def _fixed_base():
+    # Um "agora" só por teste: chamar utcnow() a cada at() falhava quando a virada de segundo
+    # caía entre duas chamadas
+    _BASE["now"] = utcnow().replace(microsecond=0)
+
+
 def at(**delta):
-    return utcnow().replace(microsecond=0) + timedelta(**delta)
+    return _BASE["now"] + timedelta(**delta)
 
 
 def new_post(svc, send, delete=None, schedules=None):
